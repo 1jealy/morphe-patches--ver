@@ -69,7 +69,10 @@ public final class KuromojiTokenizer {
         if (text == null || text.isEmpty()) {
             return Collections.emptyList();
         }
-        return JapaneseReadingFixes.apply(tokenizeWithDictionary(text));
+        final String spelled = JapaneseReadingFixes.respell(text);
+        final List<Token> tokens = tokenizeWithDictionary(spelled);
+        return JapaneseReadingFixes.apply(spelled.equals(text) ? tokens
+                : JapaneseReadingFixes.restoreSpelling(tokens, text));
     }
 
     private List<Token> tokenizeWithDictionary(String text) {

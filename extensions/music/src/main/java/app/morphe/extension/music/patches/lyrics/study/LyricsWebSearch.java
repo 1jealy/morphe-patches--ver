@@ -15,7 +15,7 @@ import java.util.List;
 
 import app.morphe.extension.music.patches.lyrics.LyricsAvailability;
 
-/** Web searches for a song's translation or reading, and for the dictionary entry of a word. */
+/** Web searches for a song's translation or reading. */
 public final class LyricsWebSearch {
 
     private LyricsWebSearch() {
@@ -62,12 +62,6 @@ public final class LyricsWebSearch {
 
     static String naverUrl(String title, String artist, String wanted) {
         return "https://m.search.naver.com/search.naver?query=" + encode((title + " " + artist + " " + wanted).trim());
-    }
-
-    public static String dictionaryUrl(String word) {
-        return isKorean(LyricsAvailability.translationLanguage())
-                ? "https://ja.dict.naver.com/#/search?query=" + encode(word)
-                : "https://jisho.org/search/" + encode(word);
     }
 
     static String searchUrl(String title, String artist, String wanted) {

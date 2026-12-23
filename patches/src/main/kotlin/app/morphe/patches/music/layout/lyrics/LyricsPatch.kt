@@ -14,9 +14,11 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.fieldAccess
 import app.morphe.patcher.methodCall
+import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.classDefBy
 import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
+import app.morphe.patcher.patch.resourceFile
 import app.morphe.patcher.patch.resourceXml
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.addPatchInterface
@@ -60,6 +62,7 @@ import app.morphe.util.ResourceGroup
 import app.morphe.util.copyResources
 import app.morphe.util.findInstructionIndicesReversedOrThrow
 import app.morphe.util.indexOfFirstInstructionOrThrow
+import app.morphe.util.inputStreamFromBundledResource
 import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
@@ -83,6 +86,9 @@ private const val TAB_MODEL_INTERFACE =
     $$"Lapp/morphe/extension/music/patches/lyrics/ui/DeviceLyricsTab$TabModelAccess;"
 private const val TAB_CONTROLLER_INTERFACE =
     $$"Lapp/morphe/extension/music/patches/lyrics/ui/DeviceLyricsTab$TabControllerAccess;"
+
+/** Read by StudyData of the extension. docs/japanese-study-data/build.py makes them. */
+private val STUDY_DATA_FILES = listOf("words.bin", "entries.bin", "kanji.bin", "strokes.bin")
 
 private const val LYRICS_PANEL_FILTER =
     "Lapp/morphe/extension/music/patches/components/LyricsPanelFilter;"
@@ -147,6 +153,15 @@ val lyricsPatch = patch(
                     "lyricsstudybutton",
                     ResourceGroup("drawable", "morphe_lyrics_study.xml")
                 )
+                // The dictionaries of the study screen, which work without a connection.
+                STUDY_DATA_FILES.forEach { name ->
+                    val data = inputStreamFromBundledResource("lyricsstudydata", name)
+                        ?: throw PatchException("Could not find $name")
+                    resourceFile("assets/morphe/japanese/$name", copy = false).apply {
+                        parentFile.mkdirs()
+                        data.use { input -> outputStream().use(input::copyTo) }
+                    }
+                }
                 copyResources(
                     "lyricsbrand",
                     ResourceGroup("drawable",
@@ -234,7 +249,15 @@ val lyricsPatch = patch(
                     SwitchPreference("morphe_music_lyrics_hangul_reading", summary = true),
                     SwitchPreference("morphe_music_lyrics_hangul_long_vowels", summary = true),
                     SwitchPreference("morphe_music_lyrics_web_lookup", summary = true),
+                    SwitchPreference("morphe_music_lyrics_web_lookup_mobile", summary = true),
                     ListPreference("morphe_music_lyrics_web_auto_apply"),
+                    NonInteractivePreference(
+                        key = "morphe_music_lyrics_data_usage",
+                        summaryKey = null,
+                        tag = "app.morphe.extension.music.settings.preference.LyricsDataUsagePreference",
+                        selectable = true,
+                        dependency = "morphe_music_lyrics_enabled"
+                    ),
                     SwitchPreference("morphe_music_lyrics_auto_fetch_downloads", summary = true),
                     SwitchPreference("morphe_music_lyrics_auto_translate_downloads", summary = true),
                     ListPreference("morphe_music_lyrics_download_translation_source"),

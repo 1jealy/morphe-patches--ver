@@ -17,7 +17,6 @@ import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.WebResourceRequest;
@@ -46,6 +45,7 @@ import app.morphe.extension.music.patches.lyrics.romanizers.JapaneseWordAnalyzer
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiDictStore;
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiTokenizer;
 import app.morphe.extension.music.patches.lyrics.study.LyricsWebSearch;
+import app.morphe.extension.music.patches.lyrics.study.StudyConnection;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsLookup;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsMatcher;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
@@ -109,8 +109,6 @@ final class WebLyricsDialog {
 
     static void show(Context context, String title, String artist, boolean pronunciation, Host host) {
         final LyricsManager manager = LyricsManager.getInstance();
-        final String url = LyricsWebSearch.url(
-                LyricsWebSearch.sources().get(0), title, artist, pronunciation);
         final Lyrics lyrics = manager.getCurrentLyrics();
         final TrackInfo track = manager.getCurrentTrack();
         final WebView webView;
@@ -119,7 +117,7 @@ final class WebLyricsDialog {
         } catch (Exception ex) {
             // The WebView package is missing, disabled or being updated.
             Logger.printInfo(() -> "Could not open the search in the app", ex);
-            Utils.openLink(url);
+            Utils.showToastShort(str("morphe_music_lyrics_web_no_browser"));
             return;
         }
         new WebLyricsDialog(context, host, lyrics, track, webView).open(title, artist, pronunciation);
@@ -147,6 +145,9 @@ final class WebLyricsDialog {
         settings.setAllowContentAccess(false);
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
+        // Lyrics are text, and the pictures and ads around them are most of what a page weighs.
+        final boolean withoutPictures = StudyConnection.isMetered();
+        settings.setLoadsImagesAutomatically(!withoutPictures);
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -226,6 +227,9 @@ final class WebLyricsDialog {
                 dialog.dismiss();
             });
         }
+        if (withoutPictures) {
+            addButton(actions, str("morphe_music_lyrics_web_pictures"), () -> settings.setLoadsImagesAutomatically(true));
+        }
         addButton(actions, str("morphe_music_lyrics_web_close"), dialog::dismiss);
         final Button take = CustomDialog.createAccentButton(context, str("morphe_music_lyrics_web_import"), null);
         final LinearLayout.LayoutParams takeParams = new LinearLayout.LayoutParams(0, Dim.dp(44), 2);
@@ -234,14 +238,6 @@ final class WebLyricsDialog {
         take.setOnClickListener(v -> readPage());
         dialog.addContent(actions);
 
-        dialog.getDialog().setOnKeyListener((d, keyCode, event) -> {
-            // Back goes to the search results before it closes the dialog.
-            if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP && webView.canGoBack()) {
-                webView.goBack();
-                return true;
-            }
-            return false;
-        });
         dialog.getDialog().setOnDismissListener(d -> {
             pageGeneration++;
             webView.stopLoading();
@@ -254,6 +250,14 @@ final class WebLyricsDialog {
             });
         });
         dialog.showFullHeight(true);
+        // Back goes to the search results before it closes the dialog.
+        DialogBack.handle(dialog.getDialog(), () -> {
+            if (!webView.canGoBack()) {
+                return false;
+            }
+            webView.goBack();
+            return true;
+        });
         final String suggested = track == null ? null : WebLyricsLookup.suggestedPage(track);
         if (suggested != null) {
             webView.loadUrl(suggested);

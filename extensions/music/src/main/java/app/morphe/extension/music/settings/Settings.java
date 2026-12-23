@@ -221,10 +221,16 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting LYRICS_HANGUL_LONG_VOWELS = new BooleanSetting("morphe_music_lyrics_hangul_long_vowels", FALSE, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_HANGUL_READING)));
     /** Looks for Korean readings and translations of Japanese lyrics on Haneum and Namuwiki. */
     public static final BooleanSetting LYRICS_WEB_LOOKUP = new BooleanSetting("morphe_music_lyrics_web_lookup", TRUE, false, parent(LYRICS_ENABLED));
+    /** The lookup keeps to the limits of StudyConnection on a connection that data is paid for. */
+    public static final BooleanSetting LYRICS_WEB_LOOKUP_MOBILE = new BooleanSetting("morphe_music_lyrics_web_lookup_mobile", TRUE, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_WEB_LOOKUP)));
     /** Percent of the lyrics a web page has to have for its translation to be used without asking, or "off". */
     public static final StringSetting LYRICS_WEB_AUTO_APPLY = new StringSetting("morphe_music_lyrics_web_auto_apply", "80", false, parent(LYRICS_ENABLED));
     /** The words saved from the study dialog, as JSON. */
     public static final StringSetting LYRICS_VOCABULARY = new StringSetting("morphe_music_lyrics_vocabulary", "");
+    /** Words the user marked as known in the study screen, separated by tabs. */
+    public static final StringSetting LYRICS_KNOWN_WORDS = new StringSetting("morphe_music_lyrics_known_words", "");
+    /** JLPT level up to which every word counts as known, from 5 to 1. 0 for none. */
+    public static final StringSetting LYRICS_STUDY_LEVEL = new StringSetting("morphe_music_lyrics_study_level", "0");
     public static final StringSetting LYRICS_RUBY_LANGUAGE = new StringSetting("morphe_music_lyrics_ruby_language", "DEFAULT", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
     public static final StringSetting LYRICS_AI_RUBY_PROMPT = new StringSetting("morphe_music_lyrics_ai_ruby_prompt", OpenAIClient.RUBY_PROMPT, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
 

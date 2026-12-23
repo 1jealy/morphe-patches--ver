@@ -50,6 +50,8 @@ class LicensesDialog extends AboutWebViewDialog {
             new License("Ionicons", LicenseContent.IONICONS),
             new License("Hangul readings (SPOTIFY_ANDROID)",
                     List.of(LicenseContent.HANGUL_READINGS_NOTICE, LicenseContent.GPL_3)),
+            new License("Japanese study dictionaries", List.of(
+                    LicenseContent.STUDY_DATA_NOTICE, LicenseContent.APACHE_2)),
             new License("jieba", LicenseContent.JIEBA),
             new License("Kuromoji (IPADIC)",
                     List.of(LicenseContent.KUROMOJI_NOTICE, LicenseContent.APACHE_2)),
@@ -1061,6 +1063,64 @@ class LicensesDialog extends AboutWebViewDialog {
                 HangulReadings.kt and HangulReadingRetry.kt. It was changed to use the dictionary
                 and page reader of this app, to take translations along with the readings, to ask
                 for fewer pages, and to leave a site alone once it refuses a request.
+                """);
+
+        static final LicenseContent STUDY_DATA_NOTICE = new LicenseContent("NOTICE", """
+                Dictionaries of the Japanese study screen of the lyrics
+
+                The words, their meanings and the kanji readings are adapted from the works below. The
+                adapted dictionaries are shared under the Creative Commons Attribution-ShareAlike 4.0
+                International license, https://creativecommons.org/licenses/by-sa/4.0/
+
+                JMdict and KANJIDIC2, the property of the Electronic Dictionary Research and Development
+                Group (EDRDG), used in conformance with its license, CC BY-SA 4.0
+                https://www.edrdg.org/edrdg/licence.html
+                In the JSON format of jmdict-simplified, https://github.com/scriptin/jmdict-simplified
+
+                Korean meanings of JMdict and names of the kanji: JMdict-ko by JunHyeok Hong, CC BY-SA 4.0
+                https://github.com/kongchu2/jmdict-ko
+
+                Korean meanings, JLPT levels, examples and names of the kanji: Yomitomo Korean glosses
+                for JMdict (CC BY-SA 4.0), JMdict/KANJIDIC2 (c) EDRDG, OpenJLPT (CC BY-SA 4.0),
+                Tatoeba (CC BY 2.0 FR)
+                https://github.com/yomitomo/yomitomo-data
+
+                Both sets of Korean meanings were written with the help of an AI model and can have
+                mistakes. Rare words and examples that did not fit their word were left out.
+
+                Stroke order: KanjiVG, copyright (C) 2009/2010/2011 Ulrich Apel, Creative Commons
+                Attribution-ShareAlike 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+                The strokes were simplified to a smaller format, which is shared under the same license.
+                https://kanjivg.tagaini.net
+
+                Forms of the kanji used in Korea: Open Chinese Convert (OpenCC), Apache License 2.0
+                https://github.com/BYVoid/OpenCC
+
+                Korean names of other kanji: hanja.txt of libhangul, https://github.com/libhangul/libhangul
+
+                Copyright (c) 2005,2006 Choe Hwanjin
+                All rights reserved.
+
+                Redistribution and use in source and binary forms, with or without modification, are
+                permitted provided that the following conditions are met:
+
+                1. Redistributions of source code must retain the above copyright notice, this list of
+                conditions and the following disclaimer.
+                2. Redistributions in binary form must reproduce the above copyright notice, this list of
+                conditions and the following disclaimer in the documentation and/or other materials
+                provided with the distribution.
+                3. Neither the name of the author nor the names of its contributors may be used to endorse
+                or promote products derived from this software without specific prior written permission.
+
+                THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS
+                OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+                MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE
+                COPYRIGHT OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+                EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+                SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+                HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+                TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+                SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
                 """);
 
         static final LicenseContent CLDR_NOTICE = new LicenseContent("NOTICE", """

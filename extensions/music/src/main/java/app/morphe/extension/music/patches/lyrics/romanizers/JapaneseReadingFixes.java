@@ -79,7 +79,53 @@ final class JapaneseReadingFixes {
             "浜辺", "校舎", "教室", "部屋", "ところ", "所");
     private static final Set<String> INSTRUMENTS = Set.of("鐘", "笛", "鈴", "琴", "虫", "弦");
 
+    /**
+     * Spellings that lyrics like and the dictionary does not know, with one it does know that is read
+     * the same and just as long.
+     */
+    private static final String[][] SPELLINGS = {
+            {"失く", "無く"}, {"嗤", "笑"}, {"識ら", "知ら"}, {"識り", "知り"}, {"識る", "知る"}, {"識れ", "知れ"},
+            {"識っ", "知っ"}, {"燈っ", "灯っ"}, {"燈る", "灯る"}, {"燈り", "灯り"}, {"燈し", "灯し"}, {"燈す", "灯す"},
+            {"藻掻", "もが"}, {"手離", "手放"}, {"愛しむ", "慈しむ"}, {"愛しん", "慈しん"}, {"聲", "声"}, {"戀", "恋"},
+            {"櫻", "桜"}, {"淚", "涙"}, {"泪", "涙"}, {"國", "国"}, {"靈", "霊"}, {"獨", "独"},
+    };
+
     private JapaneseReadingFixes() {
+    }
+
+    static String respell(String text) {
+        String spelled = text;
+        for (String[] spelling : SPELLINGS) {
+            if (spelled.contains(spelling[0])) {
+                spelled = spelled.replace(spelling[0], spelling[1]);
+            }
+        }
+        return spelled;
+    }
+
+    /** Gives the words back the way they are written in the line. */
+    static List<Token> restoreSpelling(List<Token> tokens, String text) {
+        final List<Token> restored = new ArrayList<>(tokens.size());
+        int at = 0;
+        for (Token token : tokens) {
+            final int end = Math.min(text.length(), at + token.surfaceForm().length());
+            final String surface = text.substring(at, end);
+            at = end;
+            if (surface.equals(token.surfaceForm())) {
+                restored.add(token);
+                continue;
+            }
+            // The base form starts like the word itself, so the same letters are put back.
+            final String base = token.basicForm();
+            int same = 0;
+            while (same < base.length() && same < token.surfaceForm().length()
+                    && base.charAt(same) == token.surfaceForm().charAt(same)) {
+                same++;
+            }
+            restored.add(new Token(surface, token.pos(), token.posDetail1(), surface.substring(0, same)
+                    + base.substring(same), token.reading(), token.pronunciation(), token.known()));
+        }
+        return restored;
     }
 
     static List<Token> apply(List<Token> tokens) {
@@ -483,6 +529,11 @@ final class JapaneseReadingFixes {
                     read(tokens, i, "ミナ");
                 } else if (!isNoun(tokens, i + 1)) {
                     read(tokens, i, "ミンナ");
+                }
+            }
+            case "瞬い", "瞬く", "瞬き", "瞬か", "瞬け" -> {
+                if ("瞬く".equals(token.basicForm())) {
+                    read(tokens, i, token.reading().replace("マバタ", "マタタ"));
                 }
             }
             case "獣" -> {

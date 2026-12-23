@@ -26,8 +26,11 @@ public final class JapaneseWordAnalyzer {
      * @param base    The form a dictionary lists it under.
      * @param reading The reading of {@code surface} in hiragana, empty if it is not known.
      * @param hangul  How {@code surface} is said, in Hangul.
+     * @param endings What follows the stem of a verb or an adjective, each in its base form.
+     * @param compound The verb and the verb after it as one word, such as 歩き出す. Empty if there is none.
      */
-    public record StudyWord(String surface, String base, String reading, String hangul, WordType type) {
+    public record StudyWord(String surface, String base, String reading, String hangul, WordType type,
+                            List<String> endings, String compound) {
     }
 
     private JapaneseWordAnalyzer() {
@@ -105,8 +108,21 @@ public final class JapaneseWordAnalyzer {
         if ("助動詞".equals(token.pos())) {
             return !"です".equals(token.basicForm());
         }
+        if ("形容詞".equals(token.pos())) {
+            // 笑ってほしい and 泣きやすい.
+            return "非自立".equals(detail) && (!"助詞".equals(previous.pos())
+                    || "て".equals(previous.surfaceForm()) || "で".equals(previous.surfaceForm()));
+        }
         if ("動詞".equals(token.pos())) {
             return "接尾".equals(detail) || "非自立".equals(detail);
+        }
+        if ("名詞".equals(token.pos()) && "接尾".equals(detail)) {
+            // 泣きそう, 悲しげ and 切なさ. The other suffixes of the dictionary are words of their own.
+            return switch (token.surfaceForm()) {
+                case "そう", "げ" -> true;
+                case "さ" -> "形容詞".equals(head.pos());
+                default -> false;
+            };
         }
         // Only the endings that are written as a part of the verb. から and けど join clauses.
         return "助詞".equals(token.pos()) && "接続助詞".equals(detail)
@@ -126,8 +142,19 @@ public final class JapaneseWordAnalyzer {
         final WordType type = typeOf(head);
         final String said = type == WordType.PARTICLE ? spokenParticle(surface.toString(), reading) : reading;
         final boolean counted = "数".equals(head.posDetail1());
+        final List<String> endings = new ArrayList<>();
+        String compound = "";
+        if (type == WordType.VERB || type == WordType.ADJECTIVE) {
+            for (Token token : tokens.subList(1, tokens.size())) {
+                endings.add(token.basicForm().isEmpty() ? token.surfaceForm() : token.basicForm());
+            }
+            if (!endings.isEmpty() && type == WordType.VERB && "動詞".equals(tokens.get(1).pos())
+                    && "非自立".equals(tokens.get(1).posDetail1())) {
+                compound = head.surfaceForm() + endings.get(0);
+            }
+        }
         return new StudyWord(surface.toString(), counted ? surface.toString() : head.basicForm(), reading,
-                said.isEmpty() ? "" : hangul(said, tokens.get(tokens.size() - 1)), type);
+                said.isEmpty() ? "" : hangul(said, tokens.get(tokens.size() - 1)), type, endings, compound);
     }
 
     private static String hangul(String kana, Token last) {

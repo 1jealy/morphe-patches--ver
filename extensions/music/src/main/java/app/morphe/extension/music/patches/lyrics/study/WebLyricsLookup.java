@@ -17,6 +17,7 @@ import androidx.annotation.Nullable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.FileNotFoundException;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
@@ -25,6 +26,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,6 +34,7 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.zip.GZIPInputStream;
 
 import app.morphe.extension.music.patches.lyrics.LyricsAvailability;
 import app.morphe.extension.music.patches.lyrics.model.Lyrics;
@@ -41,6 +44,8 @@ import app.morphe.extension.music.patches.lyrics.romanizers.JapaneseWordAnalyzer
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiDictStore;
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiTokenizer;
 import app.morphe.extension.music.patches.lyrics.romanizers.ScriptDetector;
+import app.morphe.extension.music.patches.lyrics.storage.WebLookupMisses;
+import app.morphe.extension.music.patches.lyrics.study.StudyConnection.Allowance;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -57,21 +62,30 @@ public final class WebLyricsLookup {
     }
 
     private static final int TIMEOUT_MS = 6500;
+    /** Songs that are skipped right away are not looked up at all. */
+    private static final int START_DELAY_MS = 2000;
     private static final int MAX_PAGE_BYTES = 3_000_000;
     private static final int MAX_REDIRECTS = 3;
     private static final int MAX_REMEMBERED_MISSES = 200;
-    /** Before a song is looked up again that no page has. */
-    private static final long MISSING_MS = 24 * 60 * 60 * 1000L;
+    /** Before a song is looked up again that no page has. Also kept when the app is closed. */
+    private static final long MISSING_MS = 7 * 24 * 60 * 60 * 1000L;
     /** Before a song is looked up again after a site did not answer. */
     private static final long FAILED_MS = 10 * 60 * 1000L;
     /** Before a site is asked again that refused a request. */
     private static final long REFUSED_MS = 60 * 60 * 1000L;
+
+    /** The songs of an album are often on one page, which is then only received once. */
+    private static final int MAX_KEPT_CHARS = 1_500_000;
 
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
     private static final Map<String, Long> skipUntil = new LinkedHashMap<>();
     private static final Map<String, Long> refusedUntil = new LinkedHashMap<>();
     /** The closest page of songs that no page had enough of, by {@link TrackInfo#cacheKey}. */
     private static final Map<String, String> suggestions = new LinkedHashMap<>();
+    /** Songs that were not looked up to the end because of {@link StudyConnection}, until there is Wi-Fi. */
+    private static final Set<String> stoppedOnMobile = new HashSet<>();
+    /** Pages by their address. Only used on the thread of the lookup. */
+    private static final Map<String, String> keptPages = new LinkedHashMap<>(16, .75f, true);
     private static WeakReference<Listener> listenerRef = new WeakReference<>(null);
     @Nullable
     private static Future<?> running;
@@ -128,7 +142,11 @@ public final class WebLyricsLookup {
         final String key = track.cacheKey() + '\n' + lines.hashCode() + '\n' + KuromojiDictStore.isReady();
         final Long until = skipUntil.get(key);
         if (!needsTranslation && !needsReading || key.equals(runningKey)
-                || until != null && until > System.currentTimeMillis() || !Utils.isNetworkConnected()) {
+                || until != null && until > System.currentTimeMillis() || WebLookupMisses.contains(key)
+                || !Utils.isNetworkConnected()) {
+            return;
+        }
+        if (StudyConnection.isMetered() && (!Settings.LYRICS_WEB_LOOKUP_MOBILE.get() || stoppedOnMobile.contains(key))) {
             return;
         }
         if (running != null) {
@@ -153,20 +171,25 @@ public final class WebLyricsLookup {
         WebLyricsMatcher.Match match = null;
         String suggestion = null;
         final int refusingBefore = refusing.size();
+        final Allowance allowance = StudyConnection.allowance();
         try {
+            Thread.sleep(START_DELAY_MS);
             final KuromojiTokenizer tokenizer = KuromojiDictStore.tokenizer();
             final List<String> sounds = new ArrayList<>(lines.size());
             for (String line : lines) {
                 sounds.add(tokenizer == null ? "" : JapaneseWordAnalyzer.lineHangul(line, tokenizer));
             }
             final HangulReadingEngine.Found found = new HangulReadingEngine(tokenizer).resolve(
-                    track.title(), track.artist(), lines, sounds, minimum, refusing, WebLyricsLookup::fetch);
+                    track.title(), track.artist(), lines, sounds, minimum, refusing,
+                    address -> fetch(address, allowance));
             if (found != null && !found.used()) {
                 suggestion = found.url();
             } else if (found != null) {
                 match = found.match().only(needsTranslation, needsReading);
                 saved = WebLyricsStore.save(track, lines, match, language, found.url());
             }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
         } catch (IOException ex) {
             skipFor = FAILED_MS;
             // Without the title or the lyrics, which a log that is shared should not hold.
@@ -174,8 +197,11 @@ public final class WebLyricsLookup {
         } catch (RuntimeException ex) {
             Logger.printInfo(() -> "Web lyrics lookup failure", ex);
         }
+        StudyConnection.save(allowance);
+        final boolean stopped = allowance.wasLimited();
         final boolean cancelled = Thread.currentThread().isInterrupted();
-        final long skip = skipFor;
+        // With Wi-Fi the limit is only reached by pages that will be as large the next time.
+        final long skip = stopped ? MISSING_MS : skipFor;
         final WebLyricsMatcher.Match used = saved ? match : null;
         final String suggested = suggestion;
         final boolean newlyRefused = refusing.size() > refusingBefore;
@@ -189,6 +215,8 @@ public final class WebLyricsLookup {
                 running = null;
             }
             if (used != null) {
+                // Pages often have only one of the two. Asking again would not find the other.
+                WebLookupMisses.put(key, MISSING_MS);
                 final Listener listener = listenerRef.get();
                 if (listener != null) {
                     listener.onWebLyricsFound(lyrics, used.translationCount() > 0, used.readingCount() > 0);
@@ -204,6 +232,14 @@ public final class WebLyricsLookup {
                     // The page may well be there, and opens in the search of the app.
                     Utils.showToastLong(str("morphe_music_lyrics_web_refused"));
                 }
+                if (stopped && allowance.mobile) {
+                    // Not a miss: the rest of the pages can be looked at with Wi-Fi.
+                    stoppedOnMobile.add(key);
+                    return;
+                }
+                if (skip == MISSING_MS) {
+                    WebLookupMisses.put(key, skip);
+                }
                 skipUntil.put(key, now + skip);
                 if (skipUntil.size() > MAX_REMEMBERED_MISSES) {
                     skipUntil.remove(skipUntil.keySet().iterator().next());
@@ -212,10 +248,29 @@ public final class WebLyricsLookup {
         });
     }
 
-    private static String fetch(String address) throws IOException {
+    private static String fetch(String address, Allowance allowance) throws IOException {
+        final String kept = keptPages.get(address);
+        if (kept != null) {
+            return kept;
+        }
+        final String page = receive(address, allowance);
+        keptPages.put(address, page);
+        int chars = 0;
+        for (String each : keptPages.values()) {
+            chars += each.length();
+        }
+        final Iterator<String> oldest = keptPages.values().iterator();
+        while (chars > MAX_KEPT_CHARS && oldest.hasNext()) {
+            chars -= oldest.next().length();
+            oldest.remove();
+        }
+        return page;
+    }
+
+    private static String receive(String address, Allowance allowance) throws IOException {
         String url = address;
         for (int redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
-            if (Thread.currentThread().isInterrupted() || !HangulReadingEngine.isAllowed(url)) {
+            if (Thread.currentThread().isInterrupted() || allowance.isUsedUp() || !HangulReadingEngine.isAllowed(url)) {
                 throw new IOException("Not requested");
             }
             final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
@@ -226,6 +281,8 @@ public final class WebLyricsLookup {
                 // Says what it is, so that a site can turn it away.
                 connection.setRequestProperty("User-Agent", "KoreanLyricsStudy/1.0 (personal lyric reader)");
                 connection.setRequestProperty("Accept", "text/html");
+                // Asked for here rather than by Android, which would hide how much was received.
+                connection.setRequestProperty("Accept-Encoding", "gzip");
                 final int status = connection.getResponseCode();
                 if (status >= 300 && status < 400) {
                     final String location = connection.getHeaderField("Location");
@@ -244,7 +301,7 @@ public final class WebLyricsLookup {
                 if (status != 200) {
                     throw new IOException("HTTP " + status);
                 }
-                return read(connection);
+                return read(connection, allowance);
             } finally {
                 connection.disconnect();
             }
@@ -252,12 +309,38 @@ public final class WebLyricsLookup {
         throw new IOException("Too many redirects");
     }
 
-    private static String read(HttpURLConnection connection) throws IOException {
+    static String read(HttpURLConnection connection, Allowance allowance) throws IOException {
         final String type = connection.getContentType();
         if (type == null || !type.startsWith("text/html")) {
             throw new IOException("Not a page");
         }
-        try (InputStream in = connection.getInputStream()) {
+        if (!allowance.fits(connection.getContentLength())) {
+            throw new IOException("Page too large");
+        }
+        final InputStream received = new FilterInputStream(connection.getInputStream()) {
+            @Override
+            public int read() throws IOException {
+                final int next = super.read();
+                count(next < 0 ? 0 : 1);
+                return next;
+            }
+
+            @Override
+            public int read(byte[] buffer, int offset, int length) throws IOException {
+                final int count = super.read(buffer, offset, length);
+                count(Math.max(0, count));
+                return count;
+            }
+
+            private void count(int bytes) throws IOException {
+                allowance.received(bytes);
+                if (allowance.isUsedUp()) {
+                    throw new IOException("Too much data");
+                }
+            }
+        };
+        try (InputStream in = "gzip".equalsIgnoreCase(connection.getContentEncoding())
+                ? new GZIPInputStream(received) : received) {
             final ByteArrayOutputStream out = new ByteArrayOutputStream();
             final byte[] buffer = new byte[8192];
             int count;
