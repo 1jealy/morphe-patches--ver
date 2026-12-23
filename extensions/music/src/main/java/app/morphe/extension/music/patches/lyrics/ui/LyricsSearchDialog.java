@@ -23,6 +23,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import java.util.List;
+import java.util.function.BinaryOperator;
 
 import app.morphe.extension.music.patches.lyrics.LyricsManager;
 import app.morphe.extension.music.patches.lyrics.derive.QuickLRCClient;
@@ -31,6 +32,7 @@ import app.morphe.extension.music.patches.lyrics.model.Lyrics;
 import app.morphe.extension.music.patches.lyrics.model.TrackInfo;
 import app.morphe.extension.music.patches.lyrics.requests.LyricsRequests;
 import app.morphe.extension.music.patches.lyrics.storage.ImportedLyricsStore;
+import app.morphe.extension.music.patches.lyrics.study.LyricsWebSearch;
 import app.morphe.extension.music.settings.preference.ThemedInput;
 import app.morphe.extension.music.shared.VideoInformation;
 import app.morphe.extension.shared.ResourceUtils;
@@ -137,6 +139,12 @@ final class LyricsSearchDialog {
             Utils.openLink("https://www.google.com/search?q="
                     + Uri.encode(title + " by " + artist + " lyrics"));
         });
+
+        // The same terms, for pages where someone wrote a translation or a reading of the song.
+        addWebSearchButton(context, content, "morphe_music_lyrics_search_translation",
+                titleInput, artistInput, LyricsWebSearch::translationUrl);
+        addWebSearchButton(context, content, "morphe_music_lyrics_search_pronunciation",
+                titleInput, artistInput, LyricsWebSearch::pronunciationUrl);
 
         final SlideDialog[] dialogRef = new SlideDialog[1];
 
@@ -332,6 +340,22 @@ final class LyricsSearchDialog {
     }
 
     /** Adds a full-width 48dp button below the other search controls. */
+    private static void addWebSearchButton(Context context, LinearLayout content, String labelKey,
+                                           TextView titleInput, TextView artistInput,
+                                           BinaryOperator<String> url) {
+        Button button = CustomDialog.createButton(context, str(labelKey), null);
+        addTallButton(content, button);
+        button.setOnClickListener(view -> {
+            String title = titleInput.getText().toString().trim();
+            String artist = artistInput.getText().toString().trim();
+            if (title.isEmpty()) {
+                Utils.showToastShort(str("morphe_music_lyrics_search_empty"));
+                return;
+            }
+            Utils.openLink(url.apply(title, artist));
+        });
+    }
+
     private static void addTallButton(LinearLayout content, Button button) {
         ThemedInput.addButton(content, button);
         button.setMinHeight(Dim.dp(48));

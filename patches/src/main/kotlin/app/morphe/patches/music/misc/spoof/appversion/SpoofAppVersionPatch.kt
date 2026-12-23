@@ -15,6 +15,7 @@ import app.morphe.patches.shared.misc.settings.preference.ListPreference
 import app.morphe.patches.shared.misc.spoof.appversion.baseSpoofAppVersionPatch
 
 val spoofAppVersionPatch = baseSpoofAppVersionPatch(
+    default = false,
     defaultTargetString = { "8.23.51" },
     preferenceScreen = PreferenceScreen.MISC,
     listPreference = {

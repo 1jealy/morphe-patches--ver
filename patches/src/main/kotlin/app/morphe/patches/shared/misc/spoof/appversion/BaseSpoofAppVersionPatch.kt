@@ -27,10 +27,12 @@ fun baseSpoofAppVersionPatch(
     listPreference: () -> ListPreference,
     sharedExtensionClass: String = "Lapp/morphe/extension/shared/spoof/SpoofAppVersionPatch;",
     block: PatchDefinition.() -> Unit,
-    executeBlock: () -> Unit = {}
+    executeBlock: () -> Unit = {},
+    default: Boolean = true,
 ) = patch(
     name = "Spoof app version",
-    description = "Adds an option to trick the app into thinking you are running an older version."
+    description = "Adds an option to trick the app into thinking you are running an older version.",
+    default = default,
 ) {
     block()
 

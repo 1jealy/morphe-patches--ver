@@ -255,6 +255,7 @@ public final class LyricsPanelInstaller {
             } else if (Settings.LYRICS_SHOW_COPY_BUTTON.key.equals(key)
                     || Settings.LYRICS_SHOW_TRANSLATE_BUTTON.key.equals(key)
                     || Settings.LYRICS_SHOW_ROMANIZE_BUTTON.key.equals(key)
+                    || Settings.LYRICS_SHOW_STUDY_BUTTON.key.equals(key)
                     || Settings.LYRICS_SHOW_REFRESH_BUTTON.key.equals(key)) {
                 panelView.applyToolbarButtonSettings();
             } else if (Settings.LYRICS_SHOW_CURRENT_BUTTON.key.equals(key)) {
@@ -282,6 +283,7 @@ public final class LyricsPanelInstaller {
                 panelView.applyLineScale();
             } else if (formatting || Settings.LYRICS_ALIGNMENT_MODE.key.equals(key)
                     || Settings.LYRICS_SWAP_TRANS_ROMA.key.equals(key)
+                    || Settings.LYRICS_HANGUL_READING.key.equals(key)
                     || Settings.LYRICS_TAP_TO_SEEK.key.equals(key)) {
                 // These are read while the line is laid out, so the lines need rebuilding.
                 panelView.applyLyricLayoutSettings();
@@ -342,6 +344,7 @@ public final class LyricsPanelInstaller {
                 || Settings.LYRICS_ROMANIZATION_PROVIDERS.key.equals(key)
                 || Settings.LYRICS_ROMANIZE_LANGUAGE.key.equals(key)
                 || Settings.LYRICS_ALLOW_TRANSLITERATION.key.equals(key)
+                || Settings.LYRICS_HANGUL_READING.key.equals(key)
                 || Settings.LYRICS_LOCAL_DICTIONARIES.key.equals(key)
                 || Settings.LYRICS_JAPANESE_DICT_ENGINE.key.equals(key)
                 || Settings.LYRICS_CLDR_READING_STYLE.key.equals(key)

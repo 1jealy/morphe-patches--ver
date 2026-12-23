@@ -50,6 +50,15 @@ final class LyricsReadingCalc {
     static Reading readingFor(LyricsLine line, int index,
                               @Nullable List<LyricsLine> romanizedLines, boolean perWordRomaji,
                               @Nullable List<WordTiming> timings) {
+        final Reading reading = latinReadingFor(line, index, romanizedLines, perWordRomaji, timings);
+        return HangulReadings.appliesTo(line)
+                ? HangulReadings.convert(reading, line, lineRomanizationAt(line, index, romanizedLines))
+                : reading;
+    }
+
+    private static Reading latinReadingFor(LyricsLine line, int index,
+                                           @Nullable List<LyricsLine> romanizedLines, boolean perWordRomaji,
+                                           @Nullable List<WordTiming> timings) {
         String orig = LyricsTextUtils.displayLineText(line).trim();
         if (orig.isEmpty() || LyricsRomanizer.isPurelyLatinScript(orig)) {
             return new Reading(null, null);
@@ -438,7 +447,10 @@ final class LyricsReadingCalc {
                     r.isEmpty() ? null : r, trailSpace, drawnRuby, wt.averaged(), wt.wordGroup()));
         }
 
-        return (anyRoman || anyRuby) ? out : null;
+        if (!anyRoman && !anyRuby) {
+            return null;
+        }
+        return anyRoman && HangulReadings.appliesTo(line) ? HangulReadings.convertSyllables(out) : out;
     }
 
     static int countFilledChunks(String[] chunks) {
@@ -1211,7 +1223,7 @@ final class LyricsReadingCalc {
         }
         String whole = lineRomanizationAt(line, index, romanizedLines);
         if (whole != null && !whole.isEmpty()) {
-            return whole;
+            return HangulReadings.appliesTo(line) ? HangulReadings.convert(whole, line) : whole;
         }
         if (perWordRomaji) {
             String fallback = readingFor(line, index, romanizedLines, true, timings).text();

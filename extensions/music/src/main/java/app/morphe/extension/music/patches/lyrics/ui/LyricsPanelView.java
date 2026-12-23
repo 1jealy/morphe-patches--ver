@@ -182,6 +182,7 @@ public final class LyricsPanelView extends FrameLayout
 
     /** Shows the pronunciation above each line, which the app's own romanize icon does. */
     private static final String APP_ROMANIZE_ICON = "morphe_yt_romanize";
+    private static final String STUDY_ICON = "morphe_lyrics_study";
 
     /** Own icon, because the app ships no crosshair icon of its own. */
     private static final String APP_TARGET_ICON = "morphe_yt_crosshair";
@@ -338,6 +339,7 @@ public final class LyricsPanelView extends FrameLayout
     private TextView translateView;
     @Nullable
     private TextView romanizeView;
+    private TextView studyView;
     /** The pill standing in for both buttons while the dual mode is up. */
     @Nullable
     private TextView dualPillView;
@@ -2094,6 +2096,7 @@ public final class LyricsPanelView extends FrameLayout
         LyricsViewSupport.applyFooterStyle(transcribePromptView);
         retintButton(translateView);
         retintButton(romanizeView);
+        retintButton(studyView);
         retintButton(dualPillView);
         retintButton(copyView);
         retintButton(duetPaletteView);
@@ -4930,6 +4933,29 @@ public final class LyricsPanelView extends FrameLayout
         LyricsManager.getInstance().fetchNextCandidate();
     }
 
+    private void onStudyClicked() {
+        try {
+            LyricsStudyDialog.show(getContext(), new LyricsStudyDialog.Host() {
+                @Override
+                public int currentLineIndex() {
+                    return primaryActiveIndex;
+                }
+
+                @Override
+                public String translationAt(LyricsLine line, int index) {
+                    return LyricsSpanBuilder.translationAt(line, index, translatedLines);
+                }
+
+                @Override
+                public void playLine(LyricsLine line, int index) {
+                    seekToLyricsTime(line.startTimeMs(), index);
+                }
+            });
+        } catch (Exception ex) {
+            Logger.printException(() -> "onStudyClicked failure", ex);
+        }
+    }
+
     private void onRefreshLongPressed() {
         try {
             if (refreshView == null) {
@@ -6957,6 +6983,18 @@ public final class LyricsPanelView extends FrameLayout
                     return true;
                 },
                 true);
+
+        studyView = createToolbarButton(buttonRow, Settings.LYRICS_SHOW_STUDY_BUTTON.get(),
+                STUDY_ICON,
+                view -> onStudyClicked(),
+                view -> {
+                    onStudyClicked();
+                    return true;
+                },
+                true);
+        if (studyView != null) {
+            studyView.setContentDescription(str("morphe_music_lyrics_study_title"));
+        }
 
         refreshView = createToolbarButton(buttonRow, Settings.LYRICS_SHOW_REFRESH_BUTTON.get(),
                 REFRESH_ICON,

@@ -17,6 +17,7 @@ import app.morphe.patches.shared.layout.glassmenus.glassMenusPatch
 
 @Suppress("unused")
 val glassMenusPatch = glassMenusPatch(
+    default = false,
     block = {
         dependsOn(
             sharedExtensionPatch,

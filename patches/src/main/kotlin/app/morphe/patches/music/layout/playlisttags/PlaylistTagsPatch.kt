@@ -62,6 +62,7 @@ internal val libraryItemsHookPatch = patch {
 val playlistTagsPatch = patch(
     name = "Playlist tags",
     description = "Adds an option to tag playlists from their menu, and to filter the Library playlists by tag.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

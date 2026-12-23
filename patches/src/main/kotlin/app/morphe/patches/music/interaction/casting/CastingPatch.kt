@@ -30,7 +30,8 @@ private const val EXTENSION_CLASS = "Lapp/morphe/extension/music/patches/casting
 val castingPatch = patch(
     name = "Casting",
     description = "Adds an option to cast without ads to Cast devices, and to stream the audio to Sonos " +
-            "and other UPnP speakers on the same Wi-Fi network, from the Cast button."
+            "and other UPnP speakers on the same Wi-Fi network, from the Cast button.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

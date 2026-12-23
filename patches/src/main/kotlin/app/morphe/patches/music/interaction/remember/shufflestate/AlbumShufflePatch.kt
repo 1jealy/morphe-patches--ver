@@ -41,7 +41,8 @@ private const val QUEUE_ACCESS =
 val albumShufflePatch = patch(
     name = "Shuffle only unplayed album tracks",
     description = "Adds an option to shuffle only the album tracks that have not played yet " +
-            "when shuffle is turned on during an album."
+            "when shuffle is turned on during an album.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

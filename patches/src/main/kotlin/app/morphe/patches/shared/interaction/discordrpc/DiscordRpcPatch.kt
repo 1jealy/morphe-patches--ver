@@ -43,9 +43,11 @@ internal fun discordRpcPatch(
     redirectPath: String,
     extraDisplayPreferences: Set<BasePreference> = emptySet(),
     block: PatchDefinition.() -> Unit,
+    default: Boolean = true,
 ) = patch(
     name = "Discord Rich Presence",
-    description = "Adds an option to show the playing song or video on your Discord profile."
+    description = "Adds an option to show the playing song or video on your Discord profile.",
+    default = default,
 ) {
     block()
 

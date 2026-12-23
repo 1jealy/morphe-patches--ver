@@ -87,6 +87,28 @@ private const val TAB_CONTROLLER_INTERFACE =
 private const val LYRICS_PANEL_FILTER =
     "Lapp/morphe/extension/music/patches/components/LyricsPanelFilter;"
 
+/**
+ * The study dialog reads Japanese aloud. Without this query, Android 11 and newer hide the speech
+ * engines of the device from the app.
+ */
+private val textToSpeechQueryPatch = patch {
+    execute {
+        resourceXml("AndroidManifest.xml").use { manifest ->
+            val action = "android.intent.action.TTS_SERVICE"
+            if (manifest.elements("action").any { it.attribute("android:name") == action }) {
+                return@use
+            }
+            manifest.root.appendChild("queries") {
+                appendChild("intent") {
+                    appendChild("action") {
+                        setAttribute("android:name", action)
+                    }
+                }
+            }
+        }
+    }
+}
+
 val lyricsPatch = patch(
     name = "Third-party lyrics",
     description = "Adds synced lyrics from 20+ providers with word-sync karaoke, translation, " +
@@ -104,6 +126,7 @@ val lyricsPatch = patch(
         versionCheckPatch,
         // Gemini Nano on-device lyrics need the AICore / network permissions at runtime.
         settingsAssistantManifestPatch(),
+        textToSpeechQueryPatch,
         // The copy, romanize, and jump-to-current buttons need their icons whether
         // the patches that own these resources are applied.
         patch {
@@ -119,6 +142,10 @@ val lyricsPatch = patch(
                 copyResources(
                     "lyricscurrentbutton",
                     ResourceGroup("drawable", "morphe_yt_crosshair.xml")
+                )
+                copyResources(
+                    "lyricsstudybutton",
+                    ResourceGroup("drawable", "morphe_lyrics_study.xml")
                 )
                 copyResources(
                     "lyricsbrand",
@@ -204,6 +231,7 @@ val lyricsPatch = patch(
                         dependency = "morphe_music_lyrics_enabled"
                     ),
                     SwitchPreference("morphe_music_lyrics_allow_transliteration", summary = true),
+                    SwitchPreference("morphe_music_lyrics_hangul_reading", summary = true),
                     SwitchPreference("morphe_music_lyrics_auto_fetch_downloads", summary = true),
                     SwitchPreference("morphe_music_lyrics_auto_translate_downloads", summary = true),
                     ListPreference("morphe_music_lyrics_download_translation_source"),
@@ -299,6 +327,7 @@ val lyricsPatch = patch(
                     SwitchPreference("morphe_music_lyrics_show_refresh_button", summary = true),
                     SwitchPreference("morphe_music_lyrics_show_translate_button", summary = true),
                     SwitchPreference("morphe_music_lyrics_show_romanize_button", summary = true),
+                    SwitchPreference("morphe_music_lyrics_show_study_button", summary = true),
                     SwitchPreference("morphe_music_lyrics_show_current_button", summary = true),
                     SwitchPreference("morphe_music_lyrics_show_fullscreen_button", summary = true)
                 )

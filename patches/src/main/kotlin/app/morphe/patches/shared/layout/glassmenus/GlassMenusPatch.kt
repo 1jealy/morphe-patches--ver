@@ -38,10 +38,12 @@ internal fun glassMenusPatch(
     executeBlock: () -> Unit = {},
     useModernLithoColorHook: PatchDefinition.() -> Boolean,
     preferenceScreen: BasePreferenceScreen.Screen,
+    default: Boolean = true,
 ) = patch(
     name = "Glass menus",
     description = "Adds an option to show the menus as frosted glass, with the content behind the menu blurred. " +
         "This patch works on Android 12 and newer.",
+    default = default,
 ) {
     block()
 

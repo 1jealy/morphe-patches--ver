@@ -29,6 +29,7 @@ private const val VIEW_COUNT_VIEW_TAG =
 val playerViewCountPatch = patch(
     name = "Player view count",
     description = "Adds an option to show the view count of the song or video before the like button of the player.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

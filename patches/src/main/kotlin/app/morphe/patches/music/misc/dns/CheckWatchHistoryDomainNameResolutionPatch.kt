@@ -6,6 +6,7 @@ import app.morphe.patches.music.shared.MusicActivityOnCreateFingerprint
 import app.morphe.patches.shared.misc.dns.checkWatchHistoryDomainNameResolutionPatch
 
 val checkWatchHistoryDomainNameResolutionPatch = checkWatchHistoryDomainNameResolutionPatch(
+    default = false,
     block = {
         dependsOn(
             sharedExtensionPatch

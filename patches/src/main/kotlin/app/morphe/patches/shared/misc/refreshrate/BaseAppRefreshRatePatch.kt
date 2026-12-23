@@ -23,9 +23,11 @@ fun baseAppRefreshRatePatch(
     useRefreshRateType: Boolean,
     block: PatchDefinition.() -> Unit,
     executeBlock: () -> Unit = {},
+    default: Boolean = true,
 ) = patch(
     name = "App refresh rate",
-    description = "Adds an option to change the app refresh rate."
+    description = "Adds an option to change the app refresh rate.",
+    default = default,
 ) {
     block()
 

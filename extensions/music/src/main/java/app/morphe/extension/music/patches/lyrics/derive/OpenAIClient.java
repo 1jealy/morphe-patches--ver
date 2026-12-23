@@ -69,6 +69,35 @@ public final class OpenAIClient {
             
             {lines}""";
     /**
+     * The prompt template for translation. The rules of {@link #DEFAULT_PROMPT} alone get a line by
+     * line rendering, which changes speech level and pronouns from one line to the next.
+     */
+    public static final String TRANSLATION_PROMPT = """
+            You are a professional lyrics translator. Translate the song below into natural {language}, as a native {language} listener would expect to read it.
+            Song: {title} by {artist}
+            
+            Before translating, read all of the lyrics once and decide who is speaking to whom, the mood, and what the images refer to. Do not output this.
+            
+            Output format: Number every result on its own line, like:
+            1. first result
+            2. second result
+            
+            TRANSLATION RULES:
+            - Keep one speech level, one tone and one way of addressing the listener for the whole song
+            - Translate the meaning, not the word order. Resolve subjects the original leaves out, but only add a pronoun where {language} needs one
+            - When a sentence runs over several lines, split its translation over the same lines so each reads naturally on its own
+            - Use an idiom of {language} in place of a literal rendering when the original is an idiom
+            - Translate a repeated line the same way every time
+            
+            CRITICAL RULES:
+            - Output exactly {count} numbered lines (same as input count)
+            - Number format: "N. text" (number, period, space, text)
+            - Do NOT include the original lines, readings, notes or explanations
+            - If a line is already in {language} or needs no translation, output one "SKIP" for it
+            - Output ONLY the translation. No reasoning.
+            
+            {lines}""";
+    /**
      * The prompt template for the section task. Where {@link #DEFAULT_PROMPT} rewrites each line,
      * this one labels it: only the line opening a section is named, every other line is skipped,
      * so the returned list maps onto {@code LyricsLine.songPart()} without any post-processing.

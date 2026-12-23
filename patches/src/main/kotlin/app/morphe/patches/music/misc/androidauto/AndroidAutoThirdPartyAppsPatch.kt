@@ -26,6 +26,7 @@ val androidAutoThirdPartyAppsPatch = patch(
     name = "Android Auto third-party apps",
     description = "Allows third-party Android Auto apps, such as DriveDeck, Gearslip, AARE and Flywheel, " +
             "to browse Home and Library. Any installed app can then browse YouTube Music.",
+    default = false,
 ) {
     dependsOn(androidAutoPatch)
 

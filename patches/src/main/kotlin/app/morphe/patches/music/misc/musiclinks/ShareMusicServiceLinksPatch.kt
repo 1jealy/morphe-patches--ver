@@ -30,6 +30,7 @@ val shareMusicServiceLinksPatch = patch(
     description = "Adds a button to the system share sheet of songs that copies the Spotify, " +
         "Apple Music, Deezer or TIDAL link of the song. The title and artist are sent to Apple Music or Deezer " +
         "to find their link, and to ListenBrainz to find the Spotify link.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

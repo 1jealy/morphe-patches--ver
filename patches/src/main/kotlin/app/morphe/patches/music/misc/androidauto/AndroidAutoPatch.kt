@@ -84,6 +84,7 @@ private const val ERROR_CODE_PREMIUM_ACCOUNT_REQUIRED = 4
 val androidAutoPatch = patch(
     name = "Android Auto",
     description = "Bypasses certificate checks and restores YouTube Music Home recommendations, Library collections, and podcasts in Android Auto.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

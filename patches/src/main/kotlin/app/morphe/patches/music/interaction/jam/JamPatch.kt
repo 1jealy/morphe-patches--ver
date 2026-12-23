@@ -60,7 +60,8 @@ private val jamResources = patch {
 val jamQueueSharingPatch = patch(
     name = "Jam queue sharing",
     description = "Shares the host queue and playback controls through an authenticated Jam bridge. "
-            + "Root installation is not supported."
+            + "Root installation is not supported.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

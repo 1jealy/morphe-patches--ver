@@ -85,7 +85,7 @@ public final class KuromojiRomanizer {
                     out.append(' ');
                 }
             }
-            out.append(rom);
+            appendReading(out, rom);
             prevNonWsToken = token;
             sawPendingSpace = false;
         }
@@ -226,7 +226,7 @@ public final class KuromojiRomanizer {
         for (int c = start; c < end; c++) {
             String piece = charRomaji[c];
             if (piece != null && !piece.isEmpty()) {
-                rom.append(piece);
+                appendReading(rom, piece);
             }
             if (c < end - 1 && bunsetsuBreakAfterChar[c]
                     && rom.length() > 0 && rom.charAt(rom.length() - 1) != ' ') {
@@ -821,13 +821,38 @@ public final class KuromojiRomanizer {
      * {@code shinbun}, rather than Traditional Hepburn {@code m}).
      */
     private static String romanizeRevisedHepburn(String kana) {
+        return romanizeRevisedHepburn(kana, HangulPronunciation.isEnabled());
+    }
+
+    private static String romanizeRevisedHepburn(String kana, boolean separateN) {
         String[] moras = splitKanaToCharReadings(KanaRomanizer.toHiragana(kana));
         String[] pieces = convertCharHiraganaToRomaji(moras);
         StringBuilder sb = new StringBuilder(kana.length() * 2);
         for (String piece : pieces) {
-            sb.append(piece);
+            appendReading(sb, piece, separateN);
         }
         return sb.toString();
+    }
+
+    /** The reading with {@code n'} for an ん before a vowel, whatever the settings are. */
+    static String romanizeSeparatingN(String kana) {
+        return romanizeRevisedHepburn(kana, true);
+    }
+
+    private static void appendReading(StringBuilder out, String piece) {
+        appendReading(out, piece, HangulPronunciation.isEnabled());
+    }
+
+    /**
+     * Joins a reading to the one before it. An ん before a vowel or y is told apart from the な row
+     * with an apostrophe, but only for Hangul readings, which write the two differently.
+     */
+    private static void appendReading(StringBuilder out, String piece, boolean separateN) {
+        if (separateN && !piece.isEmpty() && out.length() > 0 && out.charAt(out.length() - 1) == 'n'
+                && "aiueoy".indexOf(piece.charAt(0)) >= 0) {
+            out.append('\'');
+        }
+        out.append(piece);
     }
 
     private static String effectiveReading(Token token) {
@@ -1068,14 +1093,14 @@ public final class KuromojiRomanizer {
                 for (int idx = 0; idx < coreHira.length(); idx++) {
                     if (coreHira.charAt(idx) == 'ん') {
                         if (idx > segStart) {
-                            coreSb.append(KanaRomanizer.romanize(coreHira.substring(segStart, idx)));
+                            appendReading(coreSb, KanaRomanizer.romanize(coreHira.substring(segStart, idx)));
                         }
-                        coreSb.append('n');
+                        appendReading(coreSb, "n");
                         segStart = idx + 1;
                     }
                 }
                 if (segStart < coreHira.length()) {
-                    coreSb.append(KanaRomanizer.romanize(coreHira.substring(segStart)));
+                    appendReading(coreSb, KanaRomanizer.romanize(coreHira.substring(segStart)));
                 }
                 rom = coreSb.toString();
             } else {

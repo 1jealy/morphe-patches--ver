@@ -14,6 +14,7 @@ import static app.morphe.extension.shared.sponsorblock.objects.CategoryBehaviour
 import android.os.Build;
 
 import java.util.List;
+import java.util.Locale;
 
 import app.morphe.extension.music.patches.ChangeHeaderPatch.HeaderLogo;
 import app.morphe.extension.music.patches.ChangeStartPagePatch.StartPage;
@@ -213,6 +214,11 @@ public class Settings extends SharedYouTubeSettings {
      * Japanese song. Off accepts only Latin letters, accented letters and tone digits.
      */
     public static final BooleanSetting LYRICS_ALLOW_TRANSLITERATION = new BooleanSetting("morphe_music_lyrics_allow_transliteration", FALSE, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
+    /** Writes the readings of Japanese lyrics in Hangul. On by default only where Hangul is read. */
+    public static final BooleanSetting LYRICS_HANGUL_READING = new BooleanSetting("morphe_music_lyrics_hangul_reading", "ko".equals(Locale.getDefault().getLanguage()), false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
+    public static final BooleanSetting LYRICS_SHOW_STUDY_BUTTON = new BooleanSetting("morphe_music_lyrics_show_study_button", TRUE, false, parent(LYRICS_ENABLED));
+    /** The words saved from the study dialog, as JSON. */
+    public static final StringSetting LYRICS_VOCABULARY = new StringSetting("morphe_music_lyrics_vocabulary", "");
     public static final StringSetting LYRICS_RUBY_LANGUAGE = new StringSetting("morphe_music_lyrics_ruby_language", "DEFAULT", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
     public static final StringSetting LYRICS_AI_RUBY_PROMPT = new StringSetting("morphe_music_lyrics_ai_ruby_prompt", OpenAIClient.RUBY_PROMPT, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
 
@@ -230,7 +236,7 @@ public class Settings extends SharedYouTubeSettings {
     public static final StringSetting LYRICS_AI_EXTRA_HEADERS = new StringSetting("morphe_music_lyrics_ai_extra_headers", "", ImportExport.INCLUDE_SENSITIVE, parent(LYRICS_ENABLED));
     /** Per-feature endpoint slots; a saved slot overrides the shared endpoint settings. */
     public static final StringSetting LYRICS_AI_ENDPOINT_SLOTS = new StringSetting("morphe_music_lyrics_ai_endpoint_slots", LyricsAiEndpointConfig.DEFAULT_SLOTS_JSON, ImportExport.INCLUDE_SENSITIVE, parent(LYRICS_ENABLED));
-    public static final StringSetting LYRICS_AI_TRANSLATION_PROMPT = new StringSetting("morphe_music_lyrics_ai_prompt", OpenAIClient.DEFAULT_PROMPT, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_TRANSLATE_BUTTON)));
+    public static final StringSetting LYRICS_AI_TRANSLATION_PROMPT = new StringSetting("morphe_music_lyrics_ai_prompt", OpenAIClient.TRANSLATION_PROMPT, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_TRANSLATE_BUTTON)));
     public static final StringSetting LYRICS_AI_ROMANIZATION_PROMPT = new StringSetting("morphe_music_lyrics_ai_romanization_prompt", OpenAIClient.DEFAULT_PROMPT, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
     public static final StringSetting LYRICS_AI_SECTION_PROMPT = new StringSetting("morphe_music_lyrics_ai_section_prompt", OpenAIClient.SECTION_PROMPT, false, parent(LYRICS_ENABLED));
     /** Master switch for AI-powered share-card features (story summary + keyword extraction). */

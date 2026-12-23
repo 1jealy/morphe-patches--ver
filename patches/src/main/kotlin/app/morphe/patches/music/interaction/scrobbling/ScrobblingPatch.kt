@@ -35,7 +35,8 @@ private const val SEEK_BAR_PREFERENCE = "app.morphe.extension.shared.settings.pr
 
 val scrobblingPatch = patch(
     name = "Scrobbling",
-    description = "Adds options to add played tracks to Last.fm and ListenBrainz."
+    description = "Adds options to add played tracks to Last.fm and ListenBrainz.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

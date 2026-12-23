@@ -25,7 +25,8 @@ private const val EXTENSION_CLASS =
 val appleMusicPlayerPatch = patch(
     name = "Apple Music player",
     description = "Adds an option to show song artwork edge to edge at the top of the player, " +
-            "like the Apple Music player."
+            "like the Apple Music player.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

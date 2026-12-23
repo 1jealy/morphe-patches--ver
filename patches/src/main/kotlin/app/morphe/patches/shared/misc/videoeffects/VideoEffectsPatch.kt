@@ -51,9 +51,11 @@ internal fun videoEffectsPatch(
     preferenceScreen: BasePreferenceScreen.PreferenceContainer,
     hookVideoId: (methodDescriptor: String) -> Unit,
     executeBlock: PatchDefinition.() -> Unit = {},
+    default: Boolean = true,
 ) = patch(
     name = "Video effects",
-    description = description
+    description = description,
+    default = default,
 ) {
     block()
 

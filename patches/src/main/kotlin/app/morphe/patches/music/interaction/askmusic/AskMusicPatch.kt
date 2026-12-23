@@ -25,7 +25,8 @@ private const val EXTENSION_CLASS = "Lapp/morphe/extension/music/patches/askmusi
 val askMusicPatch = patch(
     name = "Ask Music",
     description = "Adds a button to the toolbar that opens a chat with an AI of your choice, " +
-            "which finds songs, makes playlists and explains lyrics."
+            "which finds songs, makes playlists and explains lyrics.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

@@ -46,7 +46,8 @@ val animatedArtworkPatch = patch(
     description = "Adds options to show the animated artwork of Spotify (Canvas), " +
             "Apple Music and Yandex Music (video shots) in the player, " +
             "to show the player action buttons with a glass style, " +
-            "and to show the album art of the player with square corners."
+            "and to show the album art of the player with square corners.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

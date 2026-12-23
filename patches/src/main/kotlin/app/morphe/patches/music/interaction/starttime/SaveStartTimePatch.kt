@@ -26,7 +26,8 @@ private const val EXTENSION_CLASS =
 val saveStartTimePatch = patch(
     name = "Save start time",
     description = "Adds an option to set a custom start time for each song, " +
-            "which is used whenever the song plays again."
+            "which is used whenever the song plays again.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

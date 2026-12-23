@@ -17,6 +17,7 @@ import app.morphe.patches.shared.misc.settings.preference.SwitchPreference
 
 @Suppress("unused")
 val discordRpcPatch = discordRpcPatch(
+    default = false,
     extensionClass = "Lapp/morphe/extension/music/patches/discordrpc/DiscordRpcPatch;",
     preferenceScreen = PreferenceScreen.DISCORD_RPC,
     redirectPath = "/callback",

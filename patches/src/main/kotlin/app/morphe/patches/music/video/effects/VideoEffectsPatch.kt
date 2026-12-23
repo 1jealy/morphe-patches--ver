@@ -25,6 +25,7 @@ private const val EXTENSION_CLASS =
 
 @Suppress("unused")
 val videoEffectsPatch = videoEffectsPatch(
+    default = false,
     description = "Adds an option to change the colors of videos or add visual effects, such as black and white.",
     block = {
         dependsOn(

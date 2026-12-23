@@ -26,6 +26,7 @@ private const val MEDIA_SESSION_CALLBACK =
 val androidAutoGeminiPatch = patch(
     name = "Gemini support for Android Auto",
     description = "Adds support for Gemini voice requests in Android Auto, such as \"Hey Google, play ... on Morphe Music\".",
+    default = false,
 ) {
     dependsOn(androidAutoPatch)
 

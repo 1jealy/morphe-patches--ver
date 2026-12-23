@@ -50,6 +50,7 @@ val queueLikeFilterPatch = patch(
     name = "Queue likes filter",
     description = "Adds an option to remove songs with few likes from auto-generated mixes and radio, " +
             "using the like counts of Return YouTube Dislike. Playlists and albums are left unchanged.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,

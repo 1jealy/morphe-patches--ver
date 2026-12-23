@@ -1,0 +1,45 @@
+name: Build custom patches
+
+# Builds the patch file of this modified version. Run it from the Actions tab of a fork.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - korean-lyrics-study
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - uses: burrunan/gradle-cache-action@v3
+
+      - run: chmod +x gradlew
+
+      - name: Check string resources
+        run: ./gradlew :patches:checkStringResources --no-daemon
+
+      - name: Test the lyrics code
+        timeout-minutes: 30
+        run: ./gradlew :extensions:music:testDebugUnitTest --no-daemon
+
+      # Must run last: a later JVM task can recreate the same archive without DEX.
+      - name: Build patches
+        run: ./gradlew :patches:buildAndroid -PpatchesName="Korean Lyrics Study (modified)" --no-daemon
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: korean-lyrics-patches
+          path: patches/build/libs/*.mpp

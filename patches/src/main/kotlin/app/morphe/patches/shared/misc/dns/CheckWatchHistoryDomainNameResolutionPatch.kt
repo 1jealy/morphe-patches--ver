@@ -14,10 +14,12 @@ private const val EXTENSION_CLASS =
 internal fun checkWatchHistoryDomainNameResolutionPatch(
     block: PatchDefinition.() -> Unit = {},
     executeBlock: () -> Unit = {},
-    mainActivityFingerprint: Fingerprint
+    mainActivityFingerprint: Fingerprint,
+    default: Boolean = true,
 ) = patch(
     name = "Check watch history domain name resolution",
     description = "Checks if the device DNS server is preventing user watch history from being saved.",
+    default = default,
 ) {
     block()
 

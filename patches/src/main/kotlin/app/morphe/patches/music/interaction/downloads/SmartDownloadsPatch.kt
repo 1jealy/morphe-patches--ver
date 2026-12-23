@@ -96,6 +96,7 @@ val smartDownloadsPatch = patch(
     name = "Smart downloads",
     description = "Adds an option to automatically download the songs that are played often, " +
             "and to remove them when they are no longer played.",
+    default = false,
 ) {
     dependsOn(
         smartDownloadsResourcePatch,

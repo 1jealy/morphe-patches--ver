@@ -39,7 +39,8 @@ private const val SINK_DELEGATE_INTERFACE =
 val smartLoudnessPatch = patch(
     name = "Smart loudness control",
     description = "Adds an option to change the loudness target of loudness normalization from the player menu, " +
-            "and to raise the volume of quiet tracks."
+            "and to raise the volume of quiet tracks.",
+    default = false,
 ) {
     dependsOn(
         sharedExtensionPatch,
