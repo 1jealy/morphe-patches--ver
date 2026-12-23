@@ -48,6 +48,18 @@ public final class LyricsWebSearch {
         };
     }
 
+    /** Finds pages by what the song says, for titles that are written in several ways. */
+    public static String lineUrl(Source source, String line) {
+        final String wanted = isKorean(LyricsAvailability.translationLanguage()) ? "가사" : "lyrics";
+        return switch (source) {
+            case NAVER -> naverUrl(line, "", wanted);
+            case NAMUWIKI -> searchUrl("site:namu.wiki " + line, "", "");
+            case TISTORY -> searchUrl("site:tistory.com " + line, "", "");
+            // The site only searches titles.
+            case HANEUM, GOOGLE -> searchUrl(line, "", wanted);
+        };
+    }
+
     static String naverUrl(String title, String artist, String wanted) {
         return "https://m.search.naver.com/search.naver?query=" + encode((title + " " + artist + " " + wanted).trim());
     }

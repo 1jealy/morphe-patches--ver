@@ -900,7 +900,7 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_hangul_long_vowels_title">한글 발음에 장음 표기하기</string>
   <string name="morphe_music_lyrics_hangul_long_vowels_summary">토쿄 대신 토우쿄우처럼 길게 읽는 모음도 적습니다. 가사 자료 사이트에서는 대부분 생략합니다</string>
   <string name="morphe_music_lyrics_web_lookup_title">한음·나무위키에서 발음과 번역 자동으로 찾기</string>
-  <string name="morphe_music_lyrics_web_lookup_summary">일본어 곡의 발음이나 번역을 켜면 한음과 나무위키에서 찾습니다. 곡 제목과 가수 이름이 해당 사이트로 전송됩니다. 아래에서 설정한 일치율 이상일 때만 적용합니다</string>
+  <string name="morphe_music_lyrics_web_lookup_summary">일본어 곡의 발음이나 번역을 켜면 한음과 나무위키에서 찾습니다. 곡 제목, 가수 이름, 가사 한 줄이 해당 사이트로 전송될 수 있습니다. 아래에서 설정한 일치율 이상일 때만 적용합니다</string>
   <string name="morphe_music_lyrics_show_study_button_title">일본어 공부 버튼 표시하기</string>
   <string name="morphe_music_lyrics_show_study_button_summary">현재 일본어 가사 줄의 발음, 번역, 단어를 볼 수 있는 화면을 엽니다</string>
   <string name="morphe_music_lyrics_search_translation">웹에서 번역 찾기</string>
@@ -908,6 +908,9 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_web_title">웹에서 번역·발음 찾기</string>
   <string name="morphe_music_lyrics_web_translation">번역 검색</string>
   <string name="morphe_music_lyrics_web_pronunciation">발음 검색</string>
+  <string name="morphe_music_lyrics_web_by_line">가사로 검색</string>
+  <string name="morphe_music_lyrics_web_suggested">가사가 일부만 일치하는 페이지를 찾았습니다. 웹에서 찾기를 열면 볼 수 있습니다</string>
+  <string name="morphe_music_lyrics_web_refused">가사 사이트가 접속을 거부했습니다. 웹에서 찾기로 직접 열어 보세요</string>
   <string name="morphe_music_lyrics_web_naver">네이버</string>
   <string name="morphe_music_lyrics_web_haneum">한음</string>
   <string name="morphe_music_lyrics_web_namuwiki">나무위키</string>

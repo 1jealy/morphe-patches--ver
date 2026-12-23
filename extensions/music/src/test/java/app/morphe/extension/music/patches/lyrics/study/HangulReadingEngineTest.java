@@ -66,7 +66,7 @@ public class HangulReadingEngineTest {
     }
 
     /** Pages by their decoded address. Anything else is missing. */
-    private static final class Site implements HangulReadingEngine.Fetcher {
+    private static class Site implements HangulReadingEngine.Fetcher {
         final Map<String, String> pages = new HashMap<>();
         final Set<String> refusing = new HashSet<>();
         final List<String> asked = new ArrayList<>();
@@ -149,6 +149,103 @@ public class HangulReadingEngineTest {
         site.asked.clear();
         assertNull(site.resolve("겨울 일기", known));
         assertEquals(0, site.asked.stream().filter(url -> url.contains("namu.wiki")).count());
+    }
+
+    private static WebLyricsMatcher.Match read(String... pageLines) {
+        return new HangulReadingEngine(null).match(LINES, SOUNDS,
+                LyricsPageText.parse("<p>" + String.join("<br>", pageLines) + "</p>"));
+    }
+
+    @Test
+    public void anArticleUnderAnotherNameIsFoundBySearching() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://namu.wiki/Search?q=Winter Diary&namespace=문서&target=title",
+                "<a href=\"/w/나무위키:대문\">대문</a><a href=\"/w/겨울 일기\">겨울 일기</a>");
+        site.pages.put("https://namu.wiki/w/겨울 일기", NAMUWIKI_SONG);
+        final Found found = site.resolve("Winter Diary", new HashSet<>());
+        assertEquals("https://namu.wiki/w/겨울 일기", URLDecoder.decode(found.url(), "UTF-8"));
+        assertTrue(found.used());
+        assertFalse(site.asked.contains("https://namu.wiki/w/나무위키:대문"));
+    }
+
+    @Test
+    public void lyricsInTheArticleOfAnAlbumAreFoundByALine() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://namu.wiki/Search?q=長靴を履いて出かけよう&namespace=문서&target=content",
+                "<a href=\"/w/사계절(음반)\">사계절</a>");
+        site.pages.put("https://namu.wiki/w/사계절(음반)", NAMUWIKI_SONG);
+        assertEquals(100, site.resolve("Track 3", new HashSet<>()).match().matchedPercent());
+    }
+
+    @Test
+    public void aRomanizedTitleIsFoundOnThePageOfTheArtist() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://namu.wiki/w/아무개", "<a href=\"/w/なつのうみ\">1</a><a href=\"/w/ふゆのにっき\">2</a>");
+        site.pages.put("https://namu.wiki/w/ふゆのにっき", NAMUWIKI_SONG);
+        assertEquals(100, site.resolve("Fuyu no Nikki", new HashSet<>()).match().matchedPercent());
+        assertFalse(site.asked.contains("https://namu.wiki/w/なつのうみ"));
+    }
+
+    @Test
+    public void pagesInOtherLayoutsAreRead() {
+        // Only readings.
+        final WebLyricsMatcher.Match readings = read("台所でスープを温める", "다이도코로데 스프오 아타타메루",
+                "窓の外は白い雪", "마도노 소토와 시로이 유키", "長靴を履いて出かけよう", "나가구츠오 하이테 데카케요",
+                "隣の犬が吠えている", "토나리노 이누가 호에테이루");
+        assertEquals(4, readings.readingCount());
+        assertEquals(0, readings.translationCount());
+
+        // The translation first, and a line in Latin letters in between.
+        final WebLyricsMatcher.Match swapped = read(
+                "台所でスープを温める", "daidokoro de suupu o atatameru", "부엌에서 수프를 데워", "다이도코로데 스프오 아타타메루",
+                "窓の外は白い雪", "mado no soto wa shiroi yuki", "창밖은 하얀 눈", "마도노 소토와 시로이 유키",
+                "長靴を履いて出かけよう", "nagagutsu o haite dekakeyou", "장화를 신고 나가자", "나가구츠오 하이테 데카케요",
+                "隣の犬が吠えている", "tonari no inu ga hoeteiru", "옆집 개가 짖고 있어", "토나리노 이누가 호에테이루");
+        assertEquals("부엌에서 수프를 데워", swapped.translations().get(0));
+        assertEquals("토나리노 이누가 호에테이루", swapped.readings().get(4));
+    }
+
+    @Test
+    public void smallDifferencesDoNotCountOnceTheSongIsClear() {
+        // A background vocal, kana after a kanji, and one other character.
+        final WebLyricsMatcher.Match match = read(
+                "台所でスープを温める (らら)", "다이도코로데 스프오 아타타메루", "부엌에서 수프를 데워",
+                "窓(まど)の外は白い雪", "마도노 소토와 시로이 유키", "창밖은 하얀 눈",
+                "長靴を穿いて出かけよう", "나가구츠오 하이테 데카케요", "장화를 신고 나가자",
+                "隣の犬が吠えている", "토나리노 이누가 호에테이루", "옆집 개가 짖고 있어");
+        assertEquals(100, match.matchedPercent());
+        assertEquals("장화를 신고 나가자", match.translations().get(3));
+    }
+
+    @Test
+    public void aPageWithAPartOfTheLyricsIsOnlySuggested() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://haneum.site/songs?q=겨울 일기", "<a href=\"/songs/9\">1</a>");
+        site.pages.put("https://haneum.site/songs/9",
+                row("다이도코로데 스프오 아타타메루", "台所でスープを温める", "부엌에서 수프를 데워")
+                        + row("마도노 소토와 시로이 유키", "窓の外は白い雪", "창밖은 하얀 눈"));
+        final Found found = site.resolve("겨울 일기", new HashSet<>());
+        assertFalse(found.used());
+        assertEquals("https://haneum.site/songs/9", found.url());
+        assertEquals(50, found.match().matchedPercent());
+    }
+
+    @Test
+    public void aLookupEndsAfterAFewPages() throws IOException {
+        final Site site = new Site() {
+            @Override
+            public String get(String url) throws IOException {
+                asked.add(url);
+                final StringBuilder page = new StringBuilder();
+                for (int i = 0; i < 30; i++) {
+                    page.append("<a href=\"/w/겨울 일기(").append(asked.size()).append('-').append(i).append(")\">x</a>")
+                            .append("<a href=\"/songs/").append(asked.size()).append(i).append("\">y</a>");
+                }
+                return page.toString();
+            }
+        };
+        assertNull(site.resolve("겨울 일기", new HashSet<>()));
+        assertTrue(site.asked.size() <= 16);
     }
 
     @Test

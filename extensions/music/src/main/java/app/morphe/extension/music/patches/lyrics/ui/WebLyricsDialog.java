@@ -46,6 +46,7 @@ import app.morphe.extension.music.patches.lyrics.romanizers.JapaneseWordAnalyzer
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiDictStore;
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiTokenizer;
 import app.morphe.extension.music.patches.lyrics.study.LyricsWebSearch;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsLookup;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsMatcher;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
 import app.morphe.extension.music.settings.Settings;
@@ -180,6 +181,11 @@ final class WebLyricsDialog {
             pronunciation = true;
             search.run();
         });
+        final String line = lyrics == null ? null : WebLyricsMatcher.searchLine(lyrics.lines());
+        if (line != null) {
+            addButton(kinds, str("morphe_music_lyrics_web_by_line"),
+                    () -> webView.loadUrl(LyricsWebSearch.lineUrl(source[0], line)));
+        }
         dialog.addContent(kinds);
         if (sources.size() > 1) {
             final LinearLayout sites = new LinearLayout(context);
@@ -248,7 +254,12 @@ final class WebLyricsDialog {
             });
         });
         dialog.showFullHeight(true);
-        search.run();
+        final String suggested = track == null ? null : WebLyricsLookup.suggestedPage(track);
+        if (suggested != null) {
+            webView.loadUrl(suggested);
+        } else {
+            search.run();
+        }
     }
 
     private static String sourceName(LyricsWebSearch.Source source) {

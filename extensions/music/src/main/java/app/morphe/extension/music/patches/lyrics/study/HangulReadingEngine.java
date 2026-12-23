@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
+import app.morphe.extension.music.patches.lyrics.romanizers.HangulPronunciation;
 import app.morphe.extension.music.patches.lyrics.romanizers.KanaRomanizer;
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiTokenizer;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsMatcher.Match;
@@ -50,7 +51,9 @@ final class HangulReadingEngine {
     static final String HANEUM = "haneum.site";
     static final String NAMUWIKI = "namu.wiki";
 
-    private static final int MAX_PAGES = 12;
+    private static final int MAX_PAGES = 16;
+    /** Below this share of the lyrics a page is not worth showing to the user. */
+    private static final int MIN_SUGGESTED_PERCENT = 40;
     private static final int MAX_LYRICS_CHARS = 40_000;
     private static final Pattern JAPANESE = Pattern.compile("[\\u3040-\\u30ff\\u3400-\\u9fff]");
     /** Authors write ー inside Hangul readings and translations; it alone is not Japanese text. */
@@ -58,6 +61,10 @@ final class HangulReadingEngine {
             Pattern.compile("[\\u3040-\\u30fb\\u30fd-\\u30ff\\u3400-\\u9fff]");
     private static final Pattern HANGUL = Pattern.compile("[가-힣]");
     private static final Pattern COVER = Pattern.compile("(?i)\\bcover(?:ed)?\\b|歌ってみた|カバー|커버(?:곡)?");
+    /** Vocals sung behind a line, and kana written after a kanji. One side often leaves them out. */
+    private static final Pattern BRACKETS = Pattern.compile("[(（\\[][^)）\\]]*[)）\\]]");
+    /** Pages of the wiki that are no articles. */
+    private static final Pattern WIKI_PAGES = Pattern.compile("(?:나무위키|틀|분류|파일|사용자|토론|휴지통|더미|템플릿):.*");
     /** Old forms of kanji some lyrics are written with, and the ones pages use. */
     private static final String OLD = "歸拂戾敎隱殘當氣會黑變淸顏淚體廣聲實覺繼續戀惡發邊點國區滿亂從專兩應眞樂處戰爭爲橫樣噓";
     private static final String NEW = "帰払戻教隠残当気会黒変清顔涙体広声実覚継続恋悪発辺点国区満乱従専両応真楽処戦争為横様嘘";
@@ -76,7 +83,8 @@ final class HangulReadingEngine {
     record Row(String original, String reading, String translation) {
     }
 
-    record Found(Match match, String url) {
+    /** @param used Whether the page has enough of the lyrics. If not, it is the closest one there was. */
+    record Found(Match match, String url, boolean used) {
     }
 
     @Nullable
@@ -111,21 +119,46 @@ final class HangulReadingEngine {
         return out.toString();
     }
 
+    /** Without what stands in brackets, unless that is all of the line. */
+    private static String normalizeMain(String text) {
+        final String main = normalize(BRACKETS.matcher(text).replaceAll(""));
+        return main.isEmpty() ? normalize(text) : main;
+    }
+
     // Reading a page.
 
-    /** Original, reading and translation, one under the other. */
+    /**
+     * The Korean lines under each original one. Mostly these are the reading and the translation, but
+     * pages also swap them, leave one out, or add a line in Latin letters.
+     */
     List<Row> rows(LyricsPageText page) {
         final List<Row> rows = new ArrayList<>();
         final List<String> lines = page.lines();
-        for (int i = 0; i + 2 < lines.size(); i++) {
+        for (int i = 0; i < lines.size(); i++) {
             final String original = lines.get(i);
-            final String reading = lines.get(i + 1);
-            final String translation = lines.get(i + 2);
-            if (!isJapanese(original) || HANGUL.matcher(original).find() || original.length() > 350
-                    || !isKorean(reading) || !isKorean(translation) || normalize(original).length() < 2) {
+            if (!isJapanese(original) || HANGUL.matcher(BRACKETS.matcher(original).replaceAll("")).find()
+                    || original.length() > 350 || normalize(original).length() < 2) {
                 continue;
             }
-            if (soundsLike(original, reading)) {
+            String reading = "";
+            String translation = "";
+            for (int j = i + 1; j < lines.size() && j <= i + 3; j++) {
+                final String line = lines.get(j);
+                if (!isKorean(line)) {
+                    if (JAPANESE_EXCEPT_LONG_MARK.matcher(line).find()) {
+                        break;
+                    }
+                    continue;
+                }
+                if (reading.isEmpty() && soundsLike(original, line)) {
+                    reading = line;
+                } else if (translation.isEmpty()) {
+                    translation = line;
+                } else {
+                    break;
+                }
+            }
+            if (!reading.isEmpty() || !translation.isEmpty()) {
                 rows.add(new Row(original, reading, translation));
             }
         }
@@ -233,6 +266,14 @@ final class HangulReadingEngine {
 
     /** Finds each lyric line among the rows, also where the two split their lines at other places. */
     private Match align(List<String> originals, List<Row> rows, Function<String, String> keyOf) {
+        final Match strict = align(originals, rows, keyOf, .94);
+        // Once most lines show that it is the song, the rest may differ by a typo or another spelling.
+        return strict.matchedPercent() >= 50 && strict.matchedPercent() < 100
+                ? strict.better(align(originals, rows, keyOf, .74)) : strict;
+    }
+
+    private Match align(List<String> originals, List<Row> rows, Function<String, String> keyOf,
+                        double minimumSimilarity) {
         final List<String> keys = new ArrayList<>();
         final Map<String, Row> lookup = new HashMap<>();
         final StringBuilder page = new StringBuilder();
@@ -267,7 +308,7 @@ final class HangulReadingEngine {
                 total++;
                 row = lookup.get(key);
                 if (row == null) {
-                    row = closest(key, keys, rows);
+                    row = closest(key, keys, rows, minimumSimilarity);
                 }
                 if (row == null) {
                     row = covered(map, position, key.length(), ranges, rows);
@@ -283,16 +324,16 @@ final class HangulReadingEngine {
 
     /** A line that only differs by a character or two. */
     @Nullable
-    private static Row closest(String key, List<String> keys, List<Row> rows) {
-        if (key.length() < 6) {
+    private static Row closest(String key, List<String> keys, List<Row> rows, double minimumSimilarity) {
+        if (key.length() < 5) {
             return null;
         }
-        double best = .94;
+        double best = minimumSimilarity;
         Row candidate = null;
         boolean ambiguous = false;
         for (int j = 0; j < keys.size(); j++) {
             final double size = (double) keys.get(j).length() / key.length();
-            if (size < .9 || size > 1.1) {
+            if (size < minimumSimilarity - .04 || size > 1 / (minimumSimilarity - .04)) {
                 continue;
             }
             final double score = similarity(key, keys.get(j));
@@ -346,8 +387,11 @@ final class HangulReadingEngine {
     Match match(List<String> originals, List<String> sounds, LyricsPageText page) {
         final List<Row> rows = rows(page);
         Match best = align(originals, rows, HangulReadingEngine::normalize);
+        if (!rows.isEmpty() && best.matchedPercent() < 100) {
+            best = best.better(align(originals, rows, HangulReadingEngine::normalizeMain));
+        }
         if (tokenizer != null && !rows.isEmpty() && best.matchedPercent() < 100) {
-            best = best.better(align(originals, rows, this::kana));
+            best = best.better(align(originals, rows, line -> kana(normalizeMain(line))));
         }
         // Pages that are not written in rows of three.
         return best.better(WebLyricsMatcher.match(
@@ -424,7 +468,7 @@ final class HangulReadingEngine {
      * @param sounds         The Hangul reading of each line from the dictionary, empty where there is none.
      * @param minimumPercent How much of the lyrics the page has to have.
      * @param refusing       Sites that are not to be asked. A site that refuses a request is added.
-     * @return Null if no page has these lyrics.
+     * @return Null if no page has even a part of these lyrics.
      */
     @Nullable
     Found resolve(String title, String artist, List<String> originals, List<String> sounds, int minimumPercent,
@@ -434,36 +478,53 @@ final class HangulReadingEngine {
             return null;
         }
         final List<String> titles = titles(title, artist);
-        final Deque<String> pages = new ArrayDeque<>();
-        final Deque<String> searches = new ArrayDeque<>();
-        // Haneum is made for lyrics, so one search usually is enough.
-        for (String name : titles.subList(0, Math.min(2, titles.size()))) {
-            searches.add("https://" + HANEUM + "/songs?q=" + encode(name));
-        }
-        final Deque<String> articles = new ArrayDeque<>();
-        for (String name : titles.subList(0, Math.min(2, titles.size()))) {
-            // A bracketed or feat. variant is never the name of an article.
-            if (!name.matches("(?is).*(?:[\\[\\]()（）]|\\bfeat\\b|\\bft\\.).*")) {
-                final String singer = artist.split("[,/&、]")[0].trim();
-                if (!singer.isEmpty()) {
-                    articles.add("https://" + NAMUWIKI + "/w/" + encode(name + "(" + singer + ")"));
-                }
-                articles.add("https://" + NAMUWIKI + "/w/" + encode(name));
-            }
-        }
-
+        final List<String> firstTitles = titles.subList(0, Math.min(2, titles.size()));
+        final String singer = artist.split("[,/&、]")[0].trim();
         final Set<String> names = new HashSet<>();
         for (String name : titles) {
             names.add(normalize(name));
         }
+
+        // Pages to read come before the next step to find more of them. The cheapest step is first.
+        final Deque<String> pages = new ArrayDeque<>();
+        final Deque<Step> steps = new ArrayDeque<>();
+        final Set<String> searched = new LinkedHashSet<>(firstTitles);
+        final String spelled = spellInHangul(titles.get(0));
+        if (!spelled.isEmpty()) {
+            searched.add(spelled);
+        }
+        for (String name : searched) {
+            steps.add(new Step("https://" + HANEUM + "/songs?q=" + encode(name), Kind.HANEUM_SEARCH));
+        }
+        for (String name : firstTitles) {
+            // A bracketed or feat. variant is never the name of an article.
+            if (!name.matches("(?is).*(?:[\\[\\]()（）]|\\bfeat\\b|\\bft\\.).*")) {
+                if (!singer.isEmpty()) {
+                    steps.add(new Step(article(name + "(" + singer + ")"), Kind.PAGE));
+                }
+                steps.add(new Step(article(name), Kind.PAGE));
+            }
+        }
+        steps.add(new Step(search(titles.get(0), "title"), Kind.WIKI_SEARCH));
+        // Music services romanize Japanese titles. The article of the artist links the songs by their names.
+        if (!isJapanese(title) && !HANGUL.matcher(title).find() && !singer.isEmpty()) {
+            steps.add(new Step(article(singer), Kind.ARTIST));
+        }
+        // The lyrics themselves find an article whatever it is called, such as the one of an album.
+        final String line = distinctiveLine(originals);
+        if (line != null) {
+            steps.add(new Step(search(line, "content"), Kind.WIKI_SEARCH));
+        }
+
         final Set<String> visited = new HashSet<>();
         IOException failure = null;
+        Found closest = null;
         while (visited.size() < MAX_PAGES && !Thread.currentThread().isInterrupted()) {
-            final boolean searching = pages.isEmpty() && !searches.isEmpty();
-            final String url = !pages.isEmpty() ? pages.poll() : searching ? searches.poll() : articles.poll();
-            if (url == null) {
+            final Step step = !pages.isEmpty() ? new Step(pages.poll(), Kind.PAGE) : steps.poll();
+            if (step == null) {
                 break;
             }
+            final String url = step.url();
             if (refusing.contains(host(url)) || !visited.add(url)) {
                 continue;
             }
@@ -479,35 +540,129 @@ final class HangulReadingEngine {
                 failure = ex instanceof java.io.FileNotFoundException ? failure : ex;
                 continue;
             }
-            if (searching) {
-                page.links().stream().filter(link -> link.startsWith("/songs/")).limit(3)
+            switch (step.kind()) {
+                case HANEUM_SEARCH -> page.links().stream().filter(link -> link.startsWith("/songs/")).limit(4)
                         .forEach(link -> pages.add("https://" + HANEUM + link));
-                continue;
-            }
-            final Match match = match(originals, sounds, page);
-            if (match.fits(minimumPercent)) {
-                return new Found(match, url);
-            }
-            // A page that lists several songs of the same name.
-            if (host(url).equals(NAMUWIKI)) {
-                for (String link : page.links()) {
-                    if (link.startsWith("/w/") && names.contains(normalize(articleName(link)))
-                            && (link.contains("(") || link.contains("%28")) && articles.size() < 6) {
-                        articles.addFirst("https://" + NAMUWIKI + link);
+                case WIKI_SEARCH -> pages.addAll(articlesFound(page.links(), names));
+                case ARTIST -> pages.addAll(articlesSoundingLike(titles.get(0), page.links()));
+                case PAGE -> {
+                    final Match match = match(originals, sounds, page);
+                    if (match.fits(minimumPercent)) {
+                        return new Found(match, url, true);
+                    }
+                    if (match.matchedPercent() >= MIN_SUGGESTED_PERCENT
+                            && match.translationCount() + match.readingCount() > 0
+                            && (closest == null || match.matchedPercent() > closest.match().matchedPercent())) {
+                        closest = new Found(match, url, false);
+                    }
+                    // A page that lists several songs of the same name.
+                    if (host(url).equals(NAMUWIKI)) {
+                        page.links().stream().filter(link -> link.startsWith("/w/")
+                                        && (link.contains("(") || link.contains("%28"))
+                                        && names.contains(normalize(articleName(link))))
+                                .limit(5).forEach(link -> pages.add(linked(link)));
                     }
                 }
             }
         }
-        if (failure != null) {
+        if (closest == null && failure != null) {
             throw failure;
         }
-        return null;
+        return closest;
+    }
+
+    private enum Kind {
+        PAGE, HANEUM_SEARCH, WIKI_SEARCH, ARTIST
+    }
+
+    private record Step(String url, Kind kind) {
+    }
+
+    private static String article(String name) {
+        return "https://" + NAMUWIKI + "/w/" + encode(name);
+    }
+
+    /** The address of a link, which pages write both encoded and as it is. */
+    private static String linked(String link) {
+        final StringBuilder out = new StringBuilder("https://" + NAMUWIKI + "/w");
+        for (String part : fullArticleName(link).split("/")) {
+            out.append('/').append(encode(part));
+        }
+        return out.toString();
+    }
+
+    private static String search(String text, String target) {
+        return "https://" + NAMUWIKI + "/Search?q=" + encode(text) + "&namespace=" + encode("문서") + "&target=" + target;
+    }
+
+    /** Articles named like the song first, as the results also hold everything that mentions it. */
+    private static List<String> articlesFound(List<String> links, Set<String> names) {
+        final List<String> named = new ArrayList<>();
+        final List<String> others = new ArrayList<>();
+        for (String link : links) {
+            if (link.startsWith("/w/") && !WIKI_PAGES.matcher(fullArticleName(link)).matches()) {
+                (names.contains(normalize(articleName(link))) ? named : others).add(linked(link));
+            }
+        }
+        named.addAll(others);
+        return named.subList(0, Math.min(4, named.size()));
+    }
+
+    /** The two articles whose names sound most like a romanized title. */
+    private List<String> articlesSoundingLike(String title, List<String> links) {
+        final String wanted = titleSound(title);
+        final Map<String, Double> scores = new HashMap<>();
+        for (String link : links) {
+            final String sound = link.startsWith("/w/") ? titleSound(articleName(link)) : "";
+            final double score = similarity(wanted, sound);
+            if (score >= .75) {
+                scores.put(linked(link), score);
+            }
+        }
+        final List<String> found = new ArrayList<>(scores.keySet());
+        found.sort((a, b) -> Double.compare(scores.get(b), scores.get(a)));
+        return found.subList(0, Math.min(2, found.size()));
+    }
+
+    /** One spelling for a title in Latin letters, kana, kanji or Hangul. */
+    private String titleSound(String title) {
+        final StringBuilder out = new StringBuilder();
+        for (String part : title.split("(?<=[가-힣])(?![가-힣])|(?<![가-힣])(?=[가-힣])")) {
+            out.append(HANGUL.matcher(part).find() ? HangulPhonetics.toRomaji(part)
+                    : isJapanese(part) ? KanaRomanizer.romanize(kana(part)) : part.toLowerCase(Locale.ROOT));
+        }
+        return soundKey(Normalizer.normalize(out, Normalizer.Form.NFD).replace('l', 'r').replace('v', 'b'));
+    }
+
+    /** Korean pages list titles in kana by their sound. Empty for a title with anything else in it. */
+    private static String spellInHangul(String title) {
+        final String key = normalize(title);
+        return !key.isEmpty() && key.codePoints().allMatch(c -> c >= 0x3041 && c <= 0x3096 || c == 'ー')
+                ? HangulPronunciation.fromKana(key) : "";
+    }
+
+    /** A line long enough to belong to only this song. Null if there is none. */
+    @Nullable
+    static String distinctiveLine(List<String> originals) {
+        String best = null;
+        for (String line : originals) {
+            final int length = normalize(line).length();
+            if (isJapanese(line) && length >= 10 && length <= 40
+                    && (best == null || length > normalize(best).length())) {
+                best = line.trim();
+            }
+        }
+        return best;
     }
 
     /** The name of a linked article without the part in brackets that tells it from others. */
     private static String articleName(String link) {
+        return fullArticleName(link).split("\\(", 2)[0];
+    }
+
+    private static String fullArticleName(String link) {
         try {
-            return URLDecoder.decode(link.substring(3), "UTF-8").split("\\(", 2)[0];
+            return URLDecoder.decode(link.substring(3).split("\\?", 2)[0], "UTF-8");
         } catch (java.io.UnsupportedEncodingException | IllegalArgumentException ex) {
             return "";
         }

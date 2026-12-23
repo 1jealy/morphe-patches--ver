@@ -11,6 +11,8 @@
 
 package app.morphe.extension.music.patches.lyrics.study;
 
+import static app.morphe.extension.shared.StringRef.str;
+
 import androidx.annotation.Nullable;
 
 import java.io.ByteArrayOutputStream;
@@ -68,6 +70,8 @@ public final class WebLyricsLookup {
     private static final ExecutorService executor = Executors.newSingleThreadExecutor();
     private static final Map<String, Long> skipUntil = new LinkedHashMap<>();
     private static final Map<String, Long> refusedUntil = new LinkedHashMap<>();
+    /** The closest page of songs that no page had enough of, by {@link TrackInfo#cacheKey}. */
+    private static final Map<String, String> suggestions = new LinkedHashMap<>();
     private static WeakReference<Listener> listenerRef = new WeakReference<>(null);
     @Nullable
     private static Future<?> running;
@@ -75,6 +79,13 @@ public final class WebLyricsLookup {
     private static String runningKey;
 
     private WebLyricsLookup() {
+    }
+
+    /** A page that has a part of the lyrics, for the user to look at. Null if there is none. */
+    @Nullable
+    public static String suggestedPage(TrackInfo track) {
+        Utils.verifyOnMainThread();
+        return suggestions.get(track.cacheKey());
     }
 
     public static void setListener(Listener listener) {
@@ -113,7 +124,8 @@ public final class WebLyricsLookup {
         }
         final boolean needsTranslation = WebLyricsStore.translations(track, lines, language) == null;
         final boolean needsReading = WebLyricsStore.readings(track, lines) == null;
-        final String key = track.cacheKey() + '\n' + lines.hashCode();
+        // The dictionary recognizes more pages, so a song is looked up again once it is there.
+        final String key = track.cacheKey() + '\n' + lines.hashCode() + '\n' + KuromojiDictStore.isReady();
         final Long until = skipUntil.get(key);
         if (!needsTranslation && !needsReading || key.equals(runningKey)
                 || until != null && until > System.currentTimeMillis() || !Utils.isNetworkConnected()) {
@@ -139,6 +151,8 @@ public final class WebLyricsLookup {
         long skipFor = MISSING_MS;
         boolean saved = false;
         WebLyricsMatcher.Match match = null;
+        String suggestion = null;
+        final int refusingBefore = refusing.size();
         try {
             final KuromojiTokenizer tokenizer = KuromojiDictStore.tokenizer();
             final List<String> sounds = new ArrayList<>(lines.size());
@@ -147,7 +161,9 @@ public final class WebLyricsLookup {
             }
             final HangulReadingEngine.Found found = new HangulReadingEngine(tokenizer).resolve(
                     track.title(), track.artist(), lines, sounds, minimum, refusing, WebLyricsLookup::fetch);
-            if (found != null) {
+            if (found != null && !found.used()) {
+                suggestion = found.url();
+            } else if (found != null) {
                 match = found.match().only(needsTranslation, needsReading);
                 saved = WebLyricsStore.save(track, lines, match, language, found.url());
             }
@@ -161,6 +177,8 @@ public final class WebLyricsLookup {
         final boolean cancelled = Thread.currentThread().isInterrupted();
         final long skip = skipFor;
         final WebLyricsMatcher.Match used = saved ? match : null;
+        final String suggested = suggestion;
+        final boolean newlyRefused = refusing.size() > refusingBefore;
         Utils.runOnMainThread(() -> {
             final long now = System.currentTimeMillis();
             for (String site : refusing) {
@@ -176,6 +194,16 @@ public final class WebLyricsLookup {
                     listener.onWebLyricsFound(lyrics, used.translationCount() > 0, used.readingCount() > 0);
                 }
             } else if (!cancelled) {
+                if (suggested != null) {
+                    suggestions.put(track.cacheKey(), suggested);
+                    if (suggestions.size() > MAX_REMEMBERED_MISSES) {
+                        suggestions.remove(suggestions.keySet().iterator().next());
+                    }
+                    Utils.showToastShort(str("morphe_music_lyrics_web_suggested"));
+                } else if (newlyRefused) {
+                    // The page may well be there, and opens in the search of the app.
+                    Utils.showToastLong(str("morphe_music_lyrics_web_refused"));
+                }
                 skipUntil.put(key, now + skip);
                 if (skipUntil.size() > MAX_REMEMBERED_MISSES) {
                     skipUntil.remove(skipUntil.keySet().iterator().next());

@@ -9,6 +9,8 @@
 
 package app.morphe.extension.music.patches.lyrics.study;
 
+import androidx.annotation.Nullable;
+
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import app.morphe.extension.music.patches.lyrics.model.LyricsLine;
 import app.morphe.extension.music.patches.lyrics.romanizers.HangulPronunciation;
 import app.morphe.extension.music.patches.lyrics.romanizers.ScriptDetector;
 
@@ -119,6 +122,16 @@ public final class WebLyricsMatcher {
     public static Match match(List<String> originals, List<String> sounds, String pageText,
                               String language, boolean selected) {
         return new WebLyricsMatcher(originals, sounds, pageText, language).run(selected);
+    }
+
+    /** A line of the lyrics to search the web for. Null if none is long enough to find only this song. */
+    @Nullable
+    public static String searchLine(List<LyricsLine> lines) {
+        final List<String> texts = new ArrayList<>(lines.size());
+        for (LyricsLine line : lines) {
+            texts.add(line.text() == null ? "" : line.text());
+        }
+        return HangulReadingEngine.distinctiveLine(texts);
     }
 
     private WebLyricsMatcher(List<String> originals, List<String> sounds, String pageText, String language) {
