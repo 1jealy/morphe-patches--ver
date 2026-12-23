@@ -171,6 +171,35 @@ final class HangulPhonetics {
         return vowel.charAt(vowel.length() - 1);
     }
 
+    /**
+     * Whether Hangul text can be Japanese written by its sound. Japanese has no ㅓ or ㅡ apart from
+     * す, つ and ず, and closes syllables only with ん and っ, while a Korean sentence can hardly do
+     * without them.
+     */
+    static boolean looksJapanese(String text) {
+        final String syllables = syllables(text);
+        int foreign = 0;
+        for (int i = 0; i < syllables.length(); i++) {
+            foreign += isJapaneseSyllable(syllables.charAt(i)) ? 0 : 1;
+        }
+        return syllables.length() >= 3 && foreign * 12 <= syllables.length();
+    }
+
+    private static boolean isJapaneseSyllable(char c) {
+        final int ending = (c - HANGUL_BASE) % 28;
+        // ㄱ, ㄴ, ㅁ, ㅂ, ㅅ and ㅇ, which people write ん and っ with.
+        if (ending != 0 && ending != 1 && ending != 4 && ending != 16 && ending != 17 && ending != 19
+                && ending != 21) {
+            return false;
+        }
+        return switch ((c - HANGUL_BASE) % 588 / 28) {
+            // ㅐ, ㅒ, ㅓ, ㅕ, ㅙ, ㅚ, ㅝ and ㅢ.
+            case 1, 3, 4, 6, 10, 11, 14, 19 -> false;
+            case 18 -> initialClass(c) == 's' || initialClass(c) == 'c' || initialClass(c) == 't';
+            default -> true;
+        };
+    }
+
     /** None, a nasal, or a stop that doubles the next consonant. */
     private static int finalClass(char c) {
         final int ending = (c - HANGUL_BASE) % 28;

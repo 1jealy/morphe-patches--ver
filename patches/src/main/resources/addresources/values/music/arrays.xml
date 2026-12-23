@@ -303,6 +303,22 @@
         <item>ZH</item>
         <item>YUE</item>
     </string-array>
+    <string-array name="morphe_music_lyrics_web_auto_apply_entries">
+        <item>@string/morphe_music_lyrics_web_auto_apply_off</item>
+        <item>@string/morphe_music_lyrics_web_auto_apply_60</item>
+        <item>@string/morphe_music_lyrics_web_auto_apply_70</item>
+        <item>@string/morphe_music_lyrics_web_auto_apply_80</item>
+        <item>@string/morphe_music_lyrics_web_auto_apply_90</item>
+        <item>@string/morphe_music_lyrics_web_auto_apply_100</item>
+    </string-array>
+    <string-array name="morphe_music_lyrics_web_auto_apply_entry_values">
+        <item>off</item>
+        <item>60</item>
+        <item>70</item>
+        <item>80</item>
+        <item>90</item>
+        <item>100</item>
+    </string-array>
     <string-array name="morphe_music_lyrics_alignment_mode_entries">
         <item>@string/morphe_music_lyrics_alignment_default</item>
         <item>@string/morphe_music_lyrics_alignment_same_side</item>

@@ -99,6 +99,52 @@ public class WebLyricsImportTest {
         assertEquals("장화를 신고 나가자", match.translations().get(3));
     }
 
+    private static final String STANZAS = """
+            겨울 일기 가사 해석
+            台所でスープを温める
+            窓の外は白い雪[1]
+            다이도코로데 스프오 아타타메루
+            마도노 소토와 시로이 유키
+            부엌에서 수프를 데워
+            창밖은 하얀 눈[2]
+            長靴を履いて出かけよう
+            窓の外は白い雪
+            隣の犬が吠えている
+            나가구쯔오 하이떼 데카케요우
+            마도노 소토와 시로이 유키
+            도나리노 이누가 호에떼이루
+            장화를 신고 나가자
+            창밖은 하얀 눈
+            옆집 개가 짖고 있어
+            잘 보고 갑니다
+            """;
+
+    @Test
+    public void readsStanzasInOneLanguageAfterTheOther() {
+        final Match match = match(STANZAS, false);
+        assertEquals(5, match.translationCount());
+        assertEquals(5, match.readingCount());
+        assertEquals("창밖은 하얀 눈", match.translations().get(1));
+        assertEquals("나가구쯔오 하이떼 데카케요우", match.readings().get(3));
+        assertEquals("옆집 개가 짖고 있어", match.translations().get(5));
+    }
+
+    @Test
+    public void aStanzaWithALineMissingIsLeftOut() {
+        final Match match = match(STANZAS.replace("부엌에서 수프를 데워\n", ""), false);
+        assertEquals("", match.translations().get(0));
+        assertEquals("장화를 신고 나가자", match.translations().get(3));
+    }
+
+    @Test
+    public void readingsAreToldApartWithoutTheDictionary() {
+        final Match match = WebLyricsMatcher.match(
+                LINES, java.util.Collections.nCopies(LINES.size(), ""), STANZAS, "ko", false);
+        assertEquals("다이도코로데 스프오 아타타메루", match.readings().get(0));
+        assertEquals("부엌에서 수프를 데워", match.translations().get(0));
+        assertEquals("옆집 개가 짖고 있어", match.translations().get(5));
+    }
+
     @Test
     public void readsTranslationsAlone() {
         final Match match = match("""
@@ -168,6 +214,42 @@ public class WebLyricsImportTest {
                 """, false);
         assertEquals(0, match.translationCount());
         assertEquals(0, match.readingCount());
+    }
+
+    @Test
+    public void onlyAPageWithTheSameLyricsIsUsedWithoutAsking() {
+        final Match same = match(STANZAS, false);
+        assertEquals(100, same.matchedPercent());
+        assertTrue(same.fits(100));
+
+        // Two of the five lines are missing.
+        final Match partly = match("""
+                台所でスープを温める
+                부엌에서 수프를 데워
+                窓の外は白い雪
+                창밖은 하얀 눈
+                """, false);
+        assertEquals(60, partly.matchedPercent());
+        assertTrue(partly.fits(60));
+        assertFalse(partly.fits(80));
+
+        // All of the lyrics, but nothing to use.
+        final Match originals = match(String.join("\n", LINES), false);
+        assertEquals(100, originals.matchedPercent());
+        assertFalse(originals.fits(80));
+
+        // Recognized by its sound alone, which is not enough to go without asking.
+        assertFalse(match("다이도코로데 스프오 아타타메루\n부엌에서 수프를 데워\n마도노 소토와 시로이 유키\n창밖은 하얀 눈\n"
+                + "나가구츠오 하이테 데카케요오\n장화를 신고 나가자", false).fits(60));
+    }
+
+    @Test
+    public void linesAlreadyTakenAreLeftOut() {
+        final Match reading = match(STANZAS, false).only(false, true);
+        assertEquals(0, reading.translationCount());
+        assertEquals(5, reading.readingCount());
+        assertTrue(reading.fits(80));
+        assertFalse(reading.only(false, false).fits(80));
     }
 
     @Test

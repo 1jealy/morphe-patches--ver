@@ -13,6 +13,7 @@ import static app.morphe.extension.shared.StringRef.str;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -26,6 +27,8 @@ import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+
+import androidx.annotation.Nullable;
 
 import org.json.JSONObject;
 import org.json.JSONTokener;
@@ -44,6 +47,7 @@ import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiTokenizer;
 import app.morphe.extension.music.patches.lyrics.study.LyricsWebSearch;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsMatcher;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
+import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.CustomDialog;
@@ -59,13 +63,31 @@ final class WebLyricsDialog {
     private static final int MAX_PAGE_CHARS = 400_000;
     private static final int PREVIEW_LINES = 4;
 
-    /** Gives the marked text, or all the text of the page and the frames it can read. */
+    /** Pages often fill in their text after they report to be loaded. */
+    private static final long DETECT_DELAY_MS = 1200;
+
+    /**
+     * Gives the marked text, the text on screen, and the text of the whole page. The last one also
+     * holds folded sections, which wikis put lyrics in, and leaves out the readings over kanji, which
+     * would otherwise run into the lines.
+     */
     private static final String READ_PAGE = "(function(){"
-            + "function text(d){var s='';try{s=d.body?d.body.innerText:'';"
-            + "var f=d.querySelectorAll('iframe,frame');for(var i=0;i<f.length;i++){"
-            + "try{if(f[i].contentDocument)s+='\\n'+text(f[i].contentDocument);}catch(e){}}}catch(e){}return s;}"
-            + "var m=String(window.getSelection()||'').trim();"
-            + "return JSON.stringify({marked:m,all:text(document).slice(0," + MAX_PAGE_CHARS + ")});})()";
+            + "var out=[],size=0,skip=/^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|RT|RP|SVG|TEXTAREA|SELECT|BUTTON)$/i,"
+            + "block=/^(P|DIV|LI|UL|OL|TR|TD|TH|TABLE|DL|DT|DD|H[1-6]|SECTION|ARTICLE|BLOCKQUOTE|DETAILS|SUMMARY|FIGURE|PRE)$/i;"
+            + "function add(s){if(size<" + MAX_PAGE_CHARS + "){out.push(s);size+=s.length;}}"
+            + "function walk(n){"
+            + "if(n.nodeType===3){var v=n.nodeValue;"
+            + "if(v.indexOf('\\n')>=0&&!/pre/.test(getComputedStyle(n.parentNode).whiteSpace))v=v.replace(/\\s+/g,' ');"
+            + "add(v);return;}"
+            + "if(n.nodeType!==1||skip.test(n.tagName))return;"
+            + "if(n.tagName==='BR'){add('\\n');return;}"
+            + "if(/^I?FRAME$/i.test(n.tagName)){try{add('\\n');walk(n.contentDocument.body);}catch(e){}return;}"
+            + "var b=block.test(n.tagName);if(b)add('\\n');"
+            + "for(var c=n.firstChild;c;c=c.nextSibling)walk(c);if(b)add('\\n');}"
+            + "if(document.body)walk(document.body);"
+            + "return JSON.stringify({marked:String(window.getSelection()||'').trim(),"
+            + "shown:String(document.body&&document.body.innerText||'').slice(0," + MAX_PAGE_CHARS + "),"
+            + "all:out.join('')});})()";
 
     interface Host {
         /** Shows the imported lines in place of the ones on screen. */
@@ -78,11 +100,15 @@ final class WebLyricsDialog {
     private final TrackInfo track;
     private final CustomDialog dialog;
     private final WebView webView;
+    private final TextView hint;
+    /** Raised by every page, so what was found on an earlier one is not reported for it. */
+    private int pageGeneration;
+    private boolean pronunciation;
 
     static void show(Context context, String title, String artist, boolean pronunciation, Host host) {
         final LyricsManager manager = LyricsManager.getInstance();
-        final String url = pronunciation
-                ? LyricsWebSearch.pronunciationUrl(title, artist) : LyricsWebSearch.translationUrl(title, artist);
+        final String url = LyricsWebSearch.url(
+                LyricsWebSearch.sources().get(0), title, artist, pronunciation);
         final Lyrics lyrics = manager.getCurrentLyrics();
         final TrackInfo track = manager.getCurrentTrack();
         final WebView webView;
@@ -94,7 +120,7 @@ final class WebLyricsDialog {
             Utils.openLink(url);
             return;
         }
-        new WebLyricsDialog(context, host, lyrics, track, webView).open(url, title, artist, pronunciation);
+        new WebLyricsDialog(context, host, lyrics, track, webView).open(title, artist, pronunciation);
     }
 
     private WebLyricsDialog(Context context, Host host, Lyrics lyrics, TrackInfo track, WebView webView) {
@@ -103,13 +129,15 @@ final class WebLyricsDialog {
         this.lyrics = lyrics;
         this.track = track;
         this.webView = webView;
+        hint = CustomDialog.createSecondaryText(context, str("morphe_music_lyrics_web_hint"), 13);
         dialog = new CustomDialog.Builder(context)
                 .setTitle(str("morphe_music_lyrics_web_title"))
                 .build();
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private void open(String url, String title, String artist, boolean pronunciation) {
+    private void open(String title, String artist, boolean pronunciationFirst) {
+        pronunciation = pronunciationFirst;
         final WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -124,17 +152,45 @@ final class WebLyricsDialog {
                 final String scheme = request.getUrl().getScheme();
                 return !"https".equals(scheme) && !"http".equals(scheme);
             }
+
+            @Override
+            public void onPageStarted(WebView view, String url, Bitmap favicon) {
+                pageGeneration++;
+                hint.setText(str("morphe_music_lyrics_web_hint"));
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                final int generation = pageGeneration;
+                view.postDelayed(() -> detect(generation), DETECT_DELAY_MS);
+            }
         });
 
-        final LinearLayout searches = new LinearLayout(context);
-        addButton(searches, str("morphe_music_lyrics_web_translation"),
-                () -> webView.loadUrl(LyricsWebSearch.translationUrl(title, artist)));
-        addButton(searches, str("morphe_music_lyrics_web_pronunciation"),
-                () -> webView.loadUrl(LyricsWebSearch.pronunciationUrl(title, artist)));
-        addButton(searches, str("morphe_music_lyrics_web_google"), () -> webView.loadUrl(pronunciation
-                ? LyricsWebSearch.googlePronunciationUrl(title, artist)
-                : LyricsWebSearch.googleTranslationUrl(title, artist)));
-        dialog.addContent(searches);
+        final List<LyricsWebSearch.Source> sources = LyricsWebSearch.sources();
+        final LyricsWebSearch.Source[] source = {sources.get(0)};
+        final Runnable search = () -> webView.loadUrl(
+                LyricsWebSearch.url(source[0], title, artist, pronunciation));
+        final LinearLayout kinds = new LinearLayout(context);
+        addButton(kinds, str("morphe_music_lyrics_web_translation"), () -> {
+            pronunciation = false;
+            search.run();
+        });
+        addButton(kinds, str("morphe_music_lyrics_web_pronunciation"), () -> {
+            pronunciation = true;
+            search.run();
+        });
+        dialog.addContent(kinds);
+        if (sources.size() > 1) {
+            final LinearLayout sites = new LinearLayout(context);
+            sites.setPadding(0, Dim.dp8, 0, 0);
+            for (LyricsWebSearch.Source site : sources) {
+                addButton(sites, str(sourceName(site)), () -> {
+                    source[0] = site;
+                    search.run();
+                });
+            }
+            dialog.addContent(sites);
+        }
 
         final LinearLayout.LayoutParams webViewParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1);
@@ -142,7 +198,6 @@ final class WebLyricsDialog {
         webViewParams.bottomMargin = Dim.dp8;
         dialog.addContent(webView, webViewParams);
 
-        final TextView hint = CustomDialog.createSecondaryText(context, str("morphe_music_lyrics_web_hint"), 13);
         dialog.addContent(hint);
         final LinearLayout actions = new LinearLayout(context);
         actions.setPadding(0, Dim.dp8, 0, 0);
@@ -171,6 +226,7 @@ final class WebLyricsDialog {
             return false;
         });
         dialog.getDialog().setOnDismissListener(d -> {
+            pageGeneration++;
             webView.stopLoading();
             // A WebView must not be destroyed while it calls back.
             new Handler(Looper.getMainLooper()).post(() -> {
@@ -181,7 +237,42 @@ final class WebLyricsDialog {
             });
         });
         dialog.showFullHeight(true);
-        webView.loadUrl(url);
+        search.run();
+    }
+
+    private static String sourceName(LyricsWebSearch.Source source) {
+        return switch (source) {
+            case NAVER -> "morphe_music_lyrics_web_naver";
+            case NAMUWIKI -> "morphe_music_lyrics_web_namuwiki";
+            case TISTORY -> "morphe_music_lyrics_web_tistory";
+            case GOOGLE -> "morphe_music_lyrics_web_google";
+        };
+    }
+
+    /** What a page gave, and whether it could be read at all. */
+    private interface Result {
+        void onMatched(List<String> lines, @Nullable WebLyricsMatcher.Match match);
+    }
+
+    /**
+     * Uses the opened page at once if it has the same lyrics, and otherwise says how much of them it
+     * has, so the user does not have to try each page.
+     */
+    private void detect(int generation) {
+        if (generation != pageGeneration || lyrics == null || lyrics.isEmpty()) {
+            return;
+        }
+        final String url = webView.getUrl() == null ? "" : webView.getUrl();
+        matchPage(false, (lines, match) -> {
+            if (generation != pageGeneration || match == null || applyAutomatically(lines, match, url)) {
+                return;
+            }
+            if (match.translationCount() + match.readingCount() > 0) {
+                hint.setText(str("morphe_music_lyrics_web_found",
+                        match.lineCount(), match.translationCount(), match.readingCount())
+                        + "\n" + str("morphe_music_lyrics_web_matched", match.matchedPercent()));
+            }
+        });
     }
 
     private void readPage() {
@@ -190,23 +281,64 @@ final class WebLyricsDialog {
             return;
         }
         final String url = webView.getUrl() == null ? "" : webView.getUrl();
+        matchPage(true, (lines, match) -> {
+            if (match == null) {
+                Utils.showToastShort(str("morphe_music_lyrics_web_nothing_found"));
+            } else {
+                preview(lines, match, url);
+            }
+        });
+    }
+
+    /** Lines the user already took from another page are never replaced without asking. */
+    private boolean applyAutomatically(List<String> lines, WebLyricsMatcher.Match match, String url) {
+        final int minimum;
+        try {
+            minimum = Integer.parseInt(Settings.LYRICS_WEB_AUTO_APPLY.get());
+        } catch (NumberFormatException ex) {
+            return false; // Turned off.
+        }
+        if (track == null || !dialog.getDialog().isShowing()) {
+            return false;
+        }
+        final WebLyricsMatcher.Match missing = match.only(
+                WebLyricsStore.translations(track, lines, LyricsAvailability.translationLanguage()) == null,
+                WebLyricsStore.readings(track, lines) == null);
+        if (!missing.fits(minimum)) {
+            return false;
+        }
+        if (!apply(lines, missing, url)) {
+            return true;
+        }
+        final String site = Uri.parse(url).getHost();
+        Utils.showToastLong(str("morphe_music_lyrics_web_applied", match.matchedPercent(),
+                site == null ? "" : site, missing.translationCount(), missing.readingCount()));
+        return true;
+    }
+
+    /** @param useMarked Whether text the user marked is read in place of the page. */
+    private void matchPage(boolean useMarked, Result result) {
         webView.evaluateJavascript(READ_PAGE, value -> Utils.runOnBackgroundThread(() -> {
+            final List<String> lines = new ArrayList<>();
+            WebLyricsMatcher.Match match = null;
             try {
                 final JSONObject page = new JSONObject(String.valueOf(new JSONTokener(value).nextValue()));
-                final String marked = page.optString("marked");
-                final boolean selected = !marked.isEmpty();
-                final List<String> lines = new ArrayList<>();
                 for (LyricsLine line : lyrics.lines()) {
                     lines.add(line.text() == null ? "" : line.text());
                 }
-                final WebLyricsMatcher.Match match = WebLyricsMatcher.match(lines, sounds(lines),
-                        selected ? marked : page.optString("all"),
-                        LyricsAvailability.translationLanguage(), selected);
-                Utils.runOnMainThread(() -> preview(lines, match, url));
+                final List<String> sounds = sounds(lines);
+                final String language = LyricsAvailability.translationLanguage();
+                final String marked = page.optString("marked");
+                match = useMarked && !marked.isEmpty()
+                        ? WebLyricsMatcher.match(lines, sounds, marked, language, true)
+                        : WebLyricsMatcher.match(lines, sounds, page.optString("all"), language, false)
+                                .better(WebLyricsMatcher.match(
+                                        lines, sounds, page.optString("shown"), language, false));
             } catch (Exception ex) {
                 Logger.printInfo(() -> "Could not read the web page", ex);
-                Utils.runOnMainThread(() -> Utils.showToastShort(str("morphe_music_lyrics_web_nothing_found")));
             }
+            final WebLyricsMatcher.Match found = match;
+            Utils.runOnMainThread(() -> result.onMatched(lines, found));
         }));
     }
 
@@ -232,7 +364,8 @@ final class WebLyricsDialog {
             return;
         }
         final StringBuilder message = new StringBuilder(str("morphe_music_lyrics_web_found",
-                lines.size(), translations, readings));
+                match.lineCount(), translations, readings));
+        message.append('\n').append(str("morphe_music_lyrics_web_matched", match.matchedPercent()));
         int shown = 0;
         for (int i = 0; i < lines.size() && shown < PREVIEW_LINES; i++) {
             final String reading = match.readings().get(i);
@@ -261,13 +394,15 @@ final class WebLyricsDialog {
                 .show();
     }
 
-    private void apply(List<String> lines, WebLyricsMatcher.Match match, String url) {
+    /** @return Whether the lines were saved. */
+    private boolean apply(List<String> lines, WebLyricsMatcher.Match match, String url) {
         if (!WebLyricsStore.save(track, lines, match, LyricsAvailability.translationLanguage(), url)) {
             Utils.showToastShort(str("morphe_music_lyrics_web_save_failed"));
-            return;
+            return false;
         }
         dialog.dismiss();
         host.onImported(match.translationCount() > 0, match.readingCount() > 0);
+        return true;
     }
 
     private void addButton(LinearLayout row, String label, Runnable action) {

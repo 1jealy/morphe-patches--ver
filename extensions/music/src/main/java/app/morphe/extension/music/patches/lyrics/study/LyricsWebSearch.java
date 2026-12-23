@@ -11,42 +11,39 @@ package app.morphe.extension.music.patches.lyrics.study;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import app.morphe.extension.music.patches.lyrics.LyricsAvailability;
 
 /** Web searches for a song's translation or reading, and for the dictionary entry of a word. */
 public final class LyricsWebSearch {
 
-    /** The words Korean pages title these posts with. */
-    private static final String KOREAN_TRANSLATION = "가사 해석";
-    private static final String KOREAN_PRONUNCIATION = "가사 발음 해석";
-
     private LyricsWebSearch() {
     }
 
-    /**
-     * Most Korean translations and readings are blog posts, which Naver finds better. Other
-     * languages are searched with Google.
-     */
-    public static String translationUrl(String title, String artist) {
-        return isKorean(LyricsAvailability.translationLanguage())
-                ? naverUrl(title, artist, KOREAN_TRANSLATION) : googleTranslationUrl(title, artist);
+    /** Where to look. Namuwiki and Tistory are searched with Google, which also finds the artist. */
+    public enum Source {
+        NAVER, NAMUWIKI, TISTORY, GOOGLE
     }
 
-    public static String pronunciationUrl(String title, String artist) {
+    /** Best source first. The Korean sites only have Korean translations. */
+    public static List<Source> sources() {
         return isKorean(LyricsAvailability.translationLanguage())
-                ? naverUrl(title, artist, KOREAN_PRONUNCIATION) : googlePronunciationUrl(title, artist);
+                ? List.of(Source.values()) : List.of(Source.GOOGLE);
     }
 
-    public static String googleTranslationUrl(String title, String artist) {
+    public static String url(Source source, String title, String artist, boolean pronunciation) {
         final String language = LyricsAvailability.translationLanguage();
-        return searchUrl(title, artist, isKorean(language)
-                ? KOREAN_TRANSLATION : "lyrics translation " + language);
-    }
-
-    public static String googlePronunciationUrl(String title, String artist) {
-        return searchUrl(title, artist, isKorean(LyricsAvailability.translationLanguage())
-                ? KOREAN_PRONUNCIATION : "lyrics romanized");
+        // The words Korean pages title these posts with. A wiki article is only titled with the song.
+        final String wanted = isKorean(language)
+                ? source == Source.NAMUWIKI ? "가사" : pronunciation ? "가사 발음 해석" : "가사 해석"
+                : pronunciation ? "lyrics romanized" : "lyrics translation " + language;
+        return switch (source) {
+            case NAVER -> naverUrl(title, artist, wanted);
+            case NAMUWIKI -> searchUrl("site:namu.wiki " + title, artist, wanted);
+            case TISTORY -> searchUrl("site:tistory.com " + title, artist, wanted);
+            case GOOGLE -> searchUrl(title, artist, wanted);
+        };
     }
 
     static String naverUrl(String title, String artist, String wanted) {

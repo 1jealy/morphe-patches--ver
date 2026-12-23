@@ -232,6 +232,7 @@ val lyricsPatch = patch(
                     ),
                     SwitchPreference("morphe_music_lyrics_allow_transliteration", summary = true),
                     SwitchPreference("morphe_music_lyrics_hangul_reading", summary = true),
+                    ListPreference("morphe_music_lyrics_web_auto_apply"),
                     SwitchPreference("morphe_music_lyrics_auto_fetch_downloads", summary = true),
                     SwitchPreference("morphe_music_lyrics_auto_translate_downloads", summary = true),
                     ListPreference("morphe_music_lyrics_download_translation_source"),

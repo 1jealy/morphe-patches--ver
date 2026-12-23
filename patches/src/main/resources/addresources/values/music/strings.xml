@@ -975,6 +975,9 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_web_title">Find on the web</string>
     <string name="morphe_music_lyrics_web_translation">Translation</string>
     <string name="morphe_music_lyrics_web_pronunciation">Pronunciation</string>
+    <string name="morphe_music_lyrics_web_naver">Naver</string>
+    <string name="morphe_music_lyrics_web_namuwiki">Namuwiki</string>
+    <string name="morphe_music_lyrics_web_tistory">Tistory</string>
     <string name="morphe_music_lyrics_web_google">Google</string>
     <string name="morphe_music_lyrics_web_hint">Open a page with the lyrics, then tap Import. To take only a part, select its text first</string>
     <string name="morphe_music_lyrics_web_import">Import from this page</string>
@@ -985,6 +988,15 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_web_nothing_found">No lines that match these lyrics were found on this page</string>
     <string name="morphe_music_lyrics_web_preview_title">Use these lines?</string>
     <string name="morphe_music_lyrics_web_found">Of %1$d lines, found %2$d translations and %3$d pronunciations</string>
+    <string name="morphe_music_lyrics_web_auto_apply_title">Use web translations automatically</string>
+    <string name="morphe_music_lyrics_web_auto_apply_off">Off, always ask</string>
+    <string name="morphe_music_lyrics_web_auto_apply_60">When 60% of the lyrics match</string>
+    <string name="morphe_music_lyrics_web_auto_apply_70">When 70% of the lyrics match</string>
+    <string name="morphe_music_lyrics_web_auto_apply_80">When 80% of the lyrics match</string>
+    <string name="morphe_music_lyrics_web_auto_apply_90">When 90% of the lyrics match</string>
+    <string name="morphe_music_lyrics_web_auto_apply_100">When all of the lyrics match</string>
+    <string name="morphe_music_lyrics_web_matched">%d%% of the lyrics match</string>
+    <string name="morphe_music_lyrics_web_applied">%1$d%% of the lyrics match. Took %3$d translations and %4$d pronunciations from %2$s</string>
     <string name="morphe_music_lyrics_web_source">Source: %s</string>
     <string name="morphe_music_lyrics_web_apply">Use</string>
     <string name="morphe_music_lyrics_web_save_failed">Could not save the imported lines</string>

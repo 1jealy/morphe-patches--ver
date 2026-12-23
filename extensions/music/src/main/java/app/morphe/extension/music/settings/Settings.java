@@ -217,6 +217,8 @@ public class Settings extends SharedYouTubeSettings {
     /** Writes the readings of Japanese lyrics in Hangul. On by default only where Hangul is read. */
     public static final BooleanSetting LYRICS_HANGUL_READING = new BooleanSetting("morphe_music_lyrics_hangul_reading", "ko".equals(Locale.getDefault().getLanguage()), false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
     public static final BooleanSetting LYRICS_SHOW_STUDY_BUTTON = new BooleanSetting("morphe_music_lyrics_show_study_button", TRUE, false, parent(LYRICS_ENABLED));
+    /** Percent of the lyrics a web page has to have for its translation to be used without asking, or "off". */
+    public static final StringSetting LYRICS_WEB_AUTO_APPLY = new StringSetting("morphe_music_lyrics_web_auto_apply", "80", false, parent(LYRICS_ENABLED));
     /** The words saved from the study dialog, as JSON. */
     public static final StringSetting LYRICS_VOCABULARY = new StringSetting("morphe_music_lyrics_vocabulary", "");
     public static final StringSetting LYRICS_RUBY_LANGUAGE = new StringSetting("morphe_music_lyrics_ruby_language", "DEFAULT", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
