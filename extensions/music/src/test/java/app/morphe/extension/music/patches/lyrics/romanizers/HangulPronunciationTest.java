@@ -12,18 +12,26 @@ package app.morphe.extension.music.patches.lyrics.romanizers;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
+import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 import java.util.List;
 
 import app.morphe.extension.music.patches.lyrics.LyricsTestEnv;
+import app.morphe.extension.music.settings.Settings;
 
 public class HangulPronunciationTest {
 
     @BeforeClass
     public static void setUp() {
         LyricsTestEnv.bootstrap();
+        Settings.LYRICS_HANGUL_LONG_VOWELS.save(true);
+    }
+
+    @AfterClass
+    public static void tearDown() {
+        Settings.LYRICS_HANGUL_LONG_VOWELS.save(false);
     }
 
     private static String kana(String kana) {
@@ -76,6 +84,27 @@ public class HangulPronunciationTest {
         assertEquals("맛차", kana("まっちゃ"));
         assertEquals("잣시", kana("ざっし"));
         assertEquals("갓코우", kana("がっこう"));
+    }
+
+    @Test
+    public void leavesLongVowelsOut() {
+        Settings.LYRICS_HANGUL_LONG_VOWELS.save(false);
+        try {
+            assertEquals("토쿄", kana("とうきょう"));
+            assertEquals("갓코", kana("がっこう"));
+            assertEquals("코히", kana("コーヒー"));
+            assertEquals("게이무", kana("ゲーム"));
+            assertEquals("센세이", kana("せんせい"));
+            assertEquals("이이", kana("いい"));
+            assertEquals("아오이", kana("あおい"));
+            assertEquals("토쿄", HangulPronunciation.fromRomaji("Tōkyō", null));
+            // The う of a verb is said, whether the word is read whole or in pieces.
+            assertEquals("오모우", HangulPronunciation.fromRomaji("omo'u", null));
+            assertArrayEquals(new String[]{"오모", "우"}, HangulPronunciation.convertPieces(List.of("omo", "'u")));
+            assertArrayEquals(new String[]{"코", "", "엔"}, HangulPronunciation.convertPieces(List.of("ko", "u", "en")));
+        } finally {
+            Settings.LYRICS_HANGUL_LONG_VOWELS.save(true);
+        }
     }
 
     @Test

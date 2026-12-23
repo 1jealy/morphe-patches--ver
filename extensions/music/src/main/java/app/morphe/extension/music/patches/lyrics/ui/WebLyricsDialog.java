@@ -25,6 +25,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -189,7 +190,17 @@ final class WebLyricsDialog {
                     search.run();
                 });
             }
-            dialog.addContent(sites);
+            // Five names do not fit next to each other on every phone.
+            final HorizontalScrollView scroll = new HorizontalScrollView(context);
+            scroll.setHorizontalScrollBarEnabled(false);
+            scroll.setFillViewport(true);
+            for (int i = 0; i < sites.getChildCount(); i++) {
+                final LinearLayout.LayoutParams params =
+                        (LinearLayout.LayoutParams) sites.getChildAt(i).getLayoutParams();
+                params.width = LinearLayout.LayoutParams.WRAP_CONTENT;
+            }
+            scroll.addView(sites);
+            dialog.addContent(scroll);
         }
 
         final LinearLayout.LayoutParams webViewParams = new LinearLayout.LayoutParams(
@@ -243,6 +254,7 @@ final class WebLyricsDialog {
     private static String sourceName(LyricsWebSearch.Source source) {
         return switch (source) {
             case NAVER -> "morphe_music_lyrics_web_naver";
+            case HANEUM -> "morphe_music_lyrics_web_haneum";
             case NAMUWIKI -> "morphe_music_lyrics_web_namuwiki";
             case TISTORY -> "morphe_music_lyrics_web_tistory";
             case GOOGLE -> "morphe_music_lyrics_web_google";

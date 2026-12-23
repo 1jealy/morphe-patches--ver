@@ -31,6 +31,7 @@ import app.morphe.extension.music.patches.lyrics.romanizers.LocalRomanizer;
 import app.morphe.extension.music.patches.lyrics.romanizers.RimeDictionaryStore;
 import app.morphe.extension.music.patches.lyrics.romanizers.ScriptDetector;
 import app.morphe.extension.music.patches.lyrics.storage.LyricsCache;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsLookup;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
 import app.morphe.extension.music.patches.lyrics.study.WebReadingMerger;
 import app.morphe.extension.music.settings.Settings;
@@ -293,6 +294,9 @@ public final class LyricsRomanizer {
         final List<String> texts = new ArrayList<>(lyrics.lines().size());
         for (LyricsLine line : lyrics.lines()) {
             texts.add(line.text());
+        }
+        if (!LyricsRequests.isRomanizationOff()) {
+            WebLyricsLookup.request(track, lyrics);
         }
         final List<String> imported = LyricsRequests.isRomanizationOff()
                 ? null : WebLyricsStore.readings(track, texts);

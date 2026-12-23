@@ -968,6 +968,10 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_allow_transliteration_summary">Allow non-Latin readings from the lyrics source; when off, keep only Latin letters, accented letters and tone digits</string>
     <string name="morphe_music_lyrics_hangul_reading_title">Hangul readings for Japanese lyrics</string>
     <string name="morphe_music_lyrics_hangul_reading_summary">Show the reading of Japanese lyrics in Hangul instead of Latin letters</string>
+    <string name="morphe_music_lyrics_hangul_long_vowels_title">Write long vowels in Hangul readings</string>
+    <string name="morphe_music_lyrics_hangul_long_vowels_summary">Write 토우쿄우 instead of 토쿄. Korean lyric pages mostly leave long vowels out</string>
+    <string name="morphe_music_lyrics_web_lookup_title">Find Korean readings and translations</string>
+    <string name="morphe_music_lyrics_web_lookup_summary">Looks for Japanese songs on Haneum and Namuwiki while readings or translations are shown. The song title and artist are sent to these sites. Uses the match set below</string>
     <string name="morphe_music_lyrics_show_study_button_title">Show Study button</string>
     <string name="morphe_music_lyrics_show_study_button_summary">Opens the current Japanese line with its reading, translation and words</string>
     <string name="morphe_music_lyrics_search_translation">Search for a translation</string>
@@ -976,6 +980,7 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_web_translation">Translation</string>
     <string name="morphe_music_lyrics_web_pronunciation">Pronunciation</string>
     <string name="morphe_music_lyrics_web_naver">Naver</string>
+    <string name="morphe_music_lyrics_web_haneum">Haneum</string>
     <string name="morphe_music_lyrics_web_namuwiki">Namuwiki</string>
     <string name="morphe_music_lyrics_web_tistory">Tistory</string>
     <string name="morphe_music_lyrics_web_google">Google</string>

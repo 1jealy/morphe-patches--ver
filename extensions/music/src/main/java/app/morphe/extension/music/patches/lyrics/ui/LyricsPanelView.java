@@ -111,6 +111,7 @@ import app.morphe.extension.music.patches.lyrics.session.MiniplayerLyrics;
 import app.morphe.extension.music.patches.lyrics.storage.LyricsFileSaver;
 import app.morphe.extension.music.settings.preference.LyricsDuetPaletteSheet;
 import app.morphe.extension.music.patches.lyrics.ui.GapLineView.GapInterval;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsLookup;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.music.shared.VideoInformation;
 import app.morphe.extension.shared.Logger;
@@ -130,7 +131,7 @@ import app.morphe.extension.shared.ui.ViewAnimations;
  */
 @SuppressLint("ClickableViewAccessibility")
 public final class LyricsPanelView extends FrameLayout
-        implements LyricsManager.Listener, LyricsSearchDialog.Callbacks {
+        implements LyricsManager.Listener, LyricsSearchDialog.Callbacks, WebLyricsLookup.Listener {
 
     private static final float INACTIVE_LINE_ALPHA = LyricsViewSupport.INACTIVE_LINE_ALPHA;
     /** Synced lyrics keep the active line this far down the screen, as a share of its height. */
@@ -694,6 +695,7 @@ public final class LyricsPanelView extends FrameLayout
         // the fullscreen and jump buttons would then throw.
         buttonRow.setVisibility(GONE);
 
+        WebLyricsLookup.setListener(this);
         createToolbarButtons();
 
         // The source line lives in a container of its own, so that lyrics lines can be
@@ -4967,35 +4969,51 @@ public final class LyricsPanelView extends FrameLayout
     @Override
     public void onWebSearch(String title, String artist, boolean pronunciation) {
         final Lyrics searched = lyrics;
-        WebLyricsDialog.show(getContext(), title, artist, pronunciation, (translation, reading) -> {
-            final Lyrics current = lyrics;
-            final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
-            // Another song may have started while the page was open. The import is saved for its own song.
-            if (current == null || track == null || searched == null || lineTextsDiffer(searched, current)) {
-                return;
-            }
-            PlayerLiveLyricsView.onSettingsChanged(true);
-            if (translation && LyricsAvailability.translation()) {
+        WebLyricsDialog.show(getContext(), title, artist, pronunciation,
+                (translation, reading) -> showWebLyrics(searched, translation, reading, true));
+    }
+
+    /** Found without the user asking, so only what is on screen changes. */
+    @Override
+    public void onWebLyricsFound(Lyrics found, boolean translation, boolean reading) {
+        showWebLyrics(found, translation, reading, false);
+    }
+
+    /** @param turnOn Whether translations or readings that are off are shown too. */
+    private void showWebLyrics(@Nullable Lyrics searched, boolean translation, boolean reading, boolean turnOn) {
+        final Lyrics current = lyrics;
+        final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
+        // Another song may have started in the meantime. The lines are saved for their own song.
+        if (current == null || track == null || searched == null || lineTextsDiffer(searched, current)) {
+            return;
+        }
+        PlayerLiveLyricsView.onSettingsChanged(true);
+        if (translation) {
+            stashedTranslation = null;
+            final boolean only = Settings.LYRICS_TRANSLATE_ONLY.get();
+            if (LyricsAvailability.translation() && (turnOn || only || Settings.LYRICS_TRANSLATE.get())) {
                 invalidateTranslate();
-                stashedTranslation = null;
                 clearTranslatedData();
-                if (Settings.LYRICS_TRANSLATE_ONLY.get()) {
+                if (only) {
                     requestTranslateOnly(current);
                 } else {
                     requestNormalTranslate(current, track);
                 }
             }
-            if (reading && LyricsAvailability.romanization()) {
+        }
+        if (reading) {
+            stashedRomanization = null;
+            final boolean only = Settings.LYRICS_ROMANIZE_ONLY.get();
+            if (LyricsAvailability.romanization() && (turnOn || only || Settings.LYRICS_ROMANIZE.get())) {
                 invalidateRomanize();
-                stashedRomanization = null;
                 clearRomanizedData();
-                if (Settings.LYRICS_ROMANIZE_ONLY.get()) {
+                if (only) {
                     requestRomanizeOnly(current);
                 } else {
                     requestNormalRomanize(current, track);
                 }
             }
-        });
+        }
     }
 
     private void onRefreshLongPressed() {

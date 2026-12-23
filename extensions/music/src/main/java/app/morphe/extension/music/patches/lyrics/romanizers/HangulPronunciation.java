@@ -202,13 +202,31 @@ public final class HangulPronunciation {
         final String letters = plainLetters(run);
         // The offset of each syllable is only needed once the whole run is known to be readable.
         final int[] local = new int[run.length()];
+        final boolean longVowels = Settings.LYRICS_HANGUL_LONG_VOWELS.get();
+        // An apostrophe also marks a vowel that is said on its own, as at the end of 思う.
+        boolean ownVowel = false;
         int at = 0;
         while (at < run.length()) {
             final char c = letters.charAt(at);
             if (c == BOUNDARY || isApostrophe(c) || c == '-') {
+                ownVowel = isApostrophe(c);
                 local[at++] = out.length();
                 continue;
             }
+            if (!longVowels && isVowel(c) && !ownVowel) {
+                // A capital is a vowel held with ー.
+                final boolean heldByMark = Character.isUpperCase(run.charAt(at));
+                if (out.length() > outStart && holds(out.charAt(out.length() - 1), c, heldByMark)) {
+                    local[at++] = out.length();
+                    if (heldByMark && c == 'e') {
+                        // ゲーム is written 게이무.
+                        local[at - 1] = out.length();
+                        out.append('이');
+                    }
+                    continue;
+                }
+            }
+            ownVowel = false;
             final int closing = closingConsonant(letters, at);
             if (closing > 0) {
                 if (!closeLastSyllable(out, outStart, closing) && closing == FINAL_N) {
@@ -230,12 +248,29 @@ public final class HangulPronunciation {
             out.append(syllable.hangul());
             at += syllable.length();
             // A macron is a held vowel, which is written out as in "ou".
-            if (isLongVowel(run.charAt(at - 1))) {
+            if (longVowels && isLongVowel(run.charAt(at - 1))) {
                 out.append(compose('ㅇ', plainVowel(letters.charAt(at - 1))));
             }
         }
         System.arraycopy(local, 0, offsets, runStart, local.length);
         return true;
+    }
+
+    /** Whether a vowel only holds the one before it: う after お and う, or anything held with ー. */
+    private static boolean holds(char syllable, char vowel, boolean heldByMark) {
+        final int index = syllable - HANGUL_BASE;
+        if (index < 0 || index % FINAL_COUNT != 0) {
+            return false;
+        }
+        if (heldByMark) {
+            return true;
+        }
+        return switch (VOWELS.charAt(index / FINAL_COUNT % VOWEL_COUNT)) {
+            case 'ㅗ', 'ㅛ' -> vowel == 'u' || vowel == 'o';
+            case 'ㅜ', 'ㅠ', 'ㅡ' -> vowel == 'u';
+            case 'ㅔ', 'ㅖ' -> vowel == 'e';
+            default -> false;
+        };
     }
 
     /** The final consonant this letter is, or 0 if it opens a syllable of its own. */
@@ -396,7 +431,11 @@ public final class HangulPronunciation {
             return false;
         }
         return at > 0 && at + 1 < text.length()
-                && Character.isLetter(text.charAt(at - 1)) && Character.isLetter(text.charAt(at + 1));
+                && joinsLetters(text.charAt(at - 1)) && joinsLetters(text.charAt(at + 1));
+    }
+
+    private static boolean joinsLetters(char c) {
+        return Character.isLetter(c) || c == BOUNDARY || isApostrophe(c);
     }
 
     /** The words the original line already writes in Latin letters, in order. */

@@ -127,7 +127,13 @@ public final class JapaneseWordAnalyzer {
         final String said = type == WordType.PARTICLE ? spokenParticle(surface.toString(), reading) : reading;
         final boolean counted = "数".equals(head.posDetail1());
         return new StudyWord(surface.toString(), counted ? surface.toString() : head.basicForm(), reading,
-                said.isEmpty() ? "" : HangulPronunciation.fromKana(said), type);
+                said.isEmpty() ? "" : hangul(said, tokens.get(tokens.size() - 1)), type);
+    }
+
+    private static String hangul(String kana, Token last) {
+        return KuromojiRomanizer.endsWithSpokenU(last)
+                ? HangulPronunciation.fromKana(kana.substring(0, kana.length() - 1)) + "우"
+                : HangulPronunciation.fromKana(kana);
     }
 
     private static String hiragana(List<Token> tokens) {

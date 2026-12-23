@@ -284,6 +284,7 @@ public final class LyricsPanelInstaller {
             } else if (formatting || Settings.LYRICS_ALIGNMENT_MODE.key.equals(key)
                     || Settings.LYRICS_SWAP_TRANS_ROMA.key.equals(key)
                     || Settings.LYRICS_HANGUL_READING.key.equals(key)
+                    || Settings.LYRICS_HANGUL_LONG_VOWELS.key.equals(key)
                     || Settings.LYRICS_TAP_TO_SEEK.key.equals(key)) {
                 // These are read while the line is laid out, so the lines need rebuilding.
                 panelView.applyLyricLayoutSettings();
@@ -345,6 +346,7 @@ public final class LyricsPanelInstaller {
                 || Settings.LYRICS_ROMANIZE_LANGUAGE.key.equals(key)
                 || Settings.LYRICS_ALLOW_TRANSLITERATION.key.equals(key)
                 || Settings.LYRICS_HANGUL_READING.key.equals(key)
+                || Settings.LYRICS_HANGUL_LONG_VOWELS.key.equals(key)
                 || Settings.LYRICS_LOCAL_DICTIONARIES.key.equals(key)
                 || Settings.LYRICS_JAPANESE_DICT_ENGINE.key.equals(key)
                 || Settings.LYRICS_CLDR_READING_STYLE.key.equals(key)

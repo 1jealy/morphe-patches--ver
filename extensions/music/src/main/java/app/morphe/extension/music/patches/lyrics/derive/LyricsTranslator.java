@@ -25,6 +25,7 @@ import app.morphe.extension.music.patches.lyrics.model.TrackInfo;
 import app.morphe.extension.music.patches.lyrics.requests.LyricsRequests;
 import app.morphe.extension.music.patches.lyrics.storage.DownloadedLyricsStore;
 import app.morphe.extension.music.patches.lyrics.storage.LyricsCache;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsLookup;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
@@ -122,6 +123,7 @@ public final class LyricsTranslator {
         for (LyricsLine line : lyrics.lines()) {
             texts.add(line.text());
         }
+        WebLyricsLookup.request(track, lyrics);
         final List<String> imported = WebLyricsStore.translations(
                 track, texts, LyricsAvailability.translationLanguage());
         if (imported == null) {

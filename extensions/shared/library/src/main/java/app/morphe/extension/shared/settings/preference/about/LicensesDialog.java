@@ -48,6 +48,8 @@ class LicensesDialog extends AboutWebViewDialog {
             new License("Gson", LicenseContent.APACHE_2),
             new License("HarfBuzz", LicenseContent.HARFBUZZ),
             new License("Ionicons", LicenseContent.IONICONS),
+            new License("Hangul readings (SPOTIFY_ANDROID)",
+                    List.of(LicenseContent.HANGUL_READINGS_NOTICE, LicenseContent.GPL_3)),
             new License("jieba", LicenseContent.JIEBA),
             new License("Kuromoji (IPADIC)",
                     List.of(LicenseContent.KUROMOJI_NOTICE, LicenseContent.APACHE_2)),
@@ -1045,6 +1047,20 @@ class LicensesDialog extends AboutWebViewDialog {
                    of Your accepting any such warranty or additional liability.
                 
                 END OF TERMS AND CONDITIONS
+                """);
+
+        static final LicenseContent HANGUL_READINGS_NOTICE = new LicenseContent("NOTICE", """
+                Hangul readings of SPOTIFY_ANDROID
+                https://github.com/ForUltraplayer/SPOTIFY_ANDROID
+
+                Copyright (C) 2026 ForUltraplayer
+                Based on Myspoti, https://github.com/kota-zo/myspoti
+
+                Distributed under the GNU General Public License, version 3. The lookup of Korean
+                readings of Japanese lyrics was adapted from HangulReadingEngine.java,
+                HangulReadings.kt and HangulReadingRetry.kt. It was changed to use the dictionary
+                and page reader of this app, to take translations along with the readings, to ask
+                for fewer pages, and to leave a site alone once it refuses a request.
                 """);
 
         static final LicenseContent CLDR_NOTICE = new LicenseContent("NOTICE", """

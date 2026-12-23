@@ -795,6 +795,9 @@ public final class KuromojiRomanizer {
         }
 
         String reading = effectiveReading(token);
+        if (HangulPronunciation.isEnabled() && endsWithSpokenU(token)) {
+            return romanizeRevisedHepburn(reading.substring(0, reading.length() - 1)) + "'u";
+        }
         if (!reading.isEmpty() && ScriptDetector.containsKana(reading)) {
             // Preserve dangling trailing sokuon for cross-token resolution:
             // KanaRomanizer drops a trailing っ/ッ if nothing follows it.
@@ -826,7 +829,7 @@ public final class KuromojiRomanizer {
 
     private static String romanizeRevisedHepburn(String kana, boolean separateN) {
         String[] moras = splitKanaToCharReadings(KanaRomanizer.toHiragana(kana));
-        String[] pieces = convertCharHiraganaToRomaji(moras);
+        String[] pieces = convertCharHiraganaToRomaji(moras, separateN);
         StringBuilder sb = new StringBuilder(kana.length() * 2);
         for (String piece : pieces) {
             appendReading(sb, piece, separateN);
@@ -1031,7 +1034,18 @@ public final class KuromojiRomanizer {
         }
 
         String[] charHira = splitTokenReadingToHiragana(surf, hiraReading);
-        return convertCharHiraganaToRomaji(charHira);
+        String[] romaji = convertCharHiraganaToRomaji(charHira);
+        if (HangulPronunciation.isEnabled() && endsWithSpokenU(token) && "u".equals(romaji[n - 1])) {
+            romaji[n - 1] = "'u";
+        }
+        return romaji;
+    }
+
+    /** The う at the end of a verb such as 思う is a syllable of its own and never holds the one before. */
+    static boolean endsWithSpokenU(Token token) {
+        final String surface = token.surfaceForm();
+        return "動詞".equals(token.pos()) && surface.length() > 1 && surface.endsWith("う")
+                && KanaRomanizer.toHiragana(token.reading()).endsWith("う");
     }
 
     /**
@@ -1040,6 +1054,11 @@ public final class KuromojiRomanizer {
      * cross-slice sokuon gemination and {@code ー} vowel elongation!
      */
     static String[] convertCharHiraganaToRomaji(String[] charHira) {
+        return convertCharHiraganaToRomaji(charHira, HangulPronunciation.isEnabled());
+    }
+
+    /** @param markHeldVowels Writes a vowel held with ー as a capital, which only Hangul readings tell apart. */
+    private static String[] convertCharHiraganaToRomaji(String[] charHira, boolean markHeldVowels) {
         final int n = charHira.length;
         String[] out = new String[n];
         char lastVowel = 0;
@@ -1076,7 +1095,8 @@ public final class KuromojiRomanizer {
 
             // Single chōonpu 'ー' repeats the preceding slice's final vowel!
             if ("ー".equals(h) || "—".equals(h)) {
-                out[i] = lastVowel != 0 ? String.valueOf(lastVowel) : "";
+                out[i] = lastVowel == 0 ? "" : String.valueOf(
+                        markHeldVowels ? Character.toUpperCase(lastVowel) : lastVowel);
                 continue;
             }
 

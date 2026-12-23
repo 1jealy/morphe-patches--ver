@@ -1,0 +1,189 @@
+/*
+ * Copyright 2026 Morphe.
+ * https://github.com/MorpheApp/morphe-patches
+ *
+ * Modified version: tests of the lookup of Korean readings. Not part of the original Morphe patches.
+ *
+ * See the included NOTICE file for GPLv3 Section 7 terms that apply to this code.
+ */
+
+package app.morphe.extension.music.patches.lyrics.study;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.BeforeClass;
+import org.junit.Test;
+
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.net.URLDecoder;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import app.morphe.extension.music.patches.lyrics.LyricsTestEnv;
+import app.morphe.extension.music.patches.lyrics.study.HangulReadingEngine.Found;
+import app.morphe.extension.music.patches.lyrics.study.HangulReadingEngine.Refused;
+
+/** The lines are sentences written for this test, and the pages are made up around them. */
+public class HangulReadingEngineTest {
+
+    private static final List<String> LINES = List.of(
+            "台所でスープを温める", "窓の外は白い雪", "", "長靴を履いて出かけよう", "隣の犬が吠えている");
+    private static final List<String> SOUNDS = Collections.nCopies(5, "");
+
+    private static final String HANEUM_SONG = "<html><head><title>겨울 일기</title></head><body><nav>메뉴</nav>"
+            + row("다이도코로데 스프오 아타타메루", "台所でスープを温める", "부엌에서 수프를 데워")
+            + row("마도노 소토와 시로이 유키", "窓の外は白い雪", "창밖은 하얀 눈")
+            + row("나가구츠오 하이테 데카케요", "長靴を履いて出かけよう", "장화를 신고 나가자")
+            + row("토나리노 이누가 호에테이루", "隣の犬が吠えている", "옆집 개가 짖고 있어")
+            + "</body></html>";
+
+    private static final String NAMUWIKI_SONG = "<html><head><title>겨울 일기(아무개) - 나무위키</title></head><body>"
+            + "<dl><dt>펼치기 · 접기</dt><dd style=\"display:none\"><table><tr><td>"
+            + "<ruby>台所<rp>(</rp><rt>だいどころ</rt><rp>)</rp></ruby>で<b>スープを</b>温める<a href=\"#fn-1\">[1]</a><br>"
+            + "다이도코로데 스프오 아타타메루<br>부엌에서 수프를 데워 &amp; 끓여<br><br>"
+            + "窓の外は白い雪<br/>마도노 소토와 시로이 유키<br/>창밖은 하얀 눈<br>"
+            + "長靴を履いて出かけよう<br>나가구츠오 하이테 데카케요<br>장화를 신고 나가자<br>"
+            + "隣の犬が吠えている<br>토나리노 이누가 호에테이루<br>옆집 개가 짖고 있어"
+            + "</td></tr></table></dd></dl><script>var a = '<p>窓の外は白い雪</p>';</script></body></html>";
+
+    @BeforeClass
+    public static void setUp() {
+        LyricsTestEnv.bootstrap();
+    }
+
+    private static String row(String reading, String original, String translation) {
+        return "<div class=\"py-4 border-b\"><p class=\"a\">" + reading + "</p><p>" + original + "</p><p>"
+                + translation + "</p></div>";
+    }
+
+    /** Pages by their decoded address. Anything else is missing. */
+    private static final class Site implements HangulReadingEngine.Fetcher {
+        final Map<String, String> pages = new HashMap<>();
+        final Set<String> refusing = new HashSet<>();
+        final List<String> asked = new ArrayList<>();
+
+        @Override
+        public String get(String url) throws IOException {
+            final String address = URLDecoder.decode(url, "UTF-8");
+            asked.add(address);
+            assertTrue(address, HangulReadingEngine.isAllowed(url));
+            if (refusing.contains(HangulReadingEngine.host(url))) {
+                throw new Refused(403);
+            }
+            final String page = pages.get(address);
+            if (page == null) {
+                throw new FileNotFoundException(address);
+            }
+            return page;
+        }
+
+        Found resolve(String title, Set<String> known) throws IOException {
+            return new HangulReadingEngine(null).resolve(title, "아무개", LINES, SOUNDS, 80, known, this);
+        }
+    }
+
+    @Test
+    public void findsTheSongOnHaneum() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://haneum.site/songs?q=겨울 일기", "<a href=\"/songs/7\">1</a><a href=\"/artists/2\">2</a>");
+        site.pages.put("https://haneum.site/songs/7", HANEUM_SONG);
+        final Found found = site.resolve("겨울 일기 (feat. 누구)", new HashSet<>());
+        assertEquals("https://haneum.site/songs/7", found.url());
+        assertEquals(100, found.match().matchedPercent());
+        assertEquals("다이도코로데 스프오 아타타메루", found.match().readings().get(0));
+        assertEquals("장화를 신고 나가자", found.match().translations().get(3));
+        assertEquals("", found.match().translations().get(2));
+        assertEquals(2, site.asked.size());
+    }
+
+    @Test
+    public void findsTheSongInAFoldedNamuwikiTable() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://namu.wiki/w/겨울 일기(아무개)", NAMUWIKI_SONG);
+        final Found found = site.resolve("겨울 일기", new HashSet<>());
+        assertEquals("부엌에서 수프를 데워 & 끓여", found.match().translations().get(0));
+        assertEquals("토나리노 이누가 호에테이루", found.match().readings().get(4));
+    }
+
+    @Test
+    public void followsTheListOfSongsWithTheSameName() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://namu.wiki/w/겨울 일기", "<p>동명의 곡</p><a href=\"/w/%EA%B2%A8%EC%9A%B8%20%EC%9D%BC%EA%B8%B0(%EB%B0%B4%EB%93%9C)#s-1\">x</a>"
+                + "<a href=\"/w/%EB%B4%84\">봄</a>");
+        site.pages.put("https://namu.wiki/w/겨울 일기(밴드)", NAMUWIKI_SONG);
+        assertEquals(4, site.resolve("겨울 일기", new HashSet<>()).match().readingCount());
+        assertFalse(site.asked.contains("https://namu.wiki/w/봄"));
+    }
+
+    @Test
+    public void anotherSongOfTheSameNameIsNotUsed() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://haneum.site/songs?q=겨울 일기", "<a href=\"/songs/8\">1</a>");
+        site.pages.put("https://haneum.site/songs/8", row("지텐샤오 나오스", "自転車を直す", "자전거를 고쳐")
+                + row("에키마에노 미세데", "駅前の店で", "역 앞 가게에서") + row("마도노 소토와 시로이 유키", "窓の外は白い雪", "창밖은 하얀 눈"));
+        assertNull(site.resolve("겨울 일기", new HashSet<>()));
+    }
+
+    @Test
+    public void aSiteThatRefusesIsNotAskedAgain() throws IOException {
+        final Site site = new Site();
+        site.refusing.add(HangulReadingEngine.NAMUWIKI);
+        final Set<String> known = new HashSet<>();
+        try {
+            site.resolve("겨울 일기", known);
+            throw new AssertionError("The refusal has to be reported");
+        } catch (Refused expected) {
+            assertEquals(Set.of(HangulReadingEngine.NAMUWIKI), known);
+        }
+        assertEquals(1, site.asked.stream().filter(url -> url.contains("namu.wiki")).count());
+
+        site.asked.clear();
+        assertNull(site.resolve("겨울 일기", known));
+        assertEquals(0, site.asked.stream().filter(url -> url.contains("namu.wiki")).count());
+    }
+
+    @Test
+    public void onlyTheTwoSitesAreAsked() {
+        assertTrue(HangulReadingEngine.isAllowed("https://haneum.site/songs/1"));
+        assertFalse(HangulReadingEngine.isAllowed("http://namu.wiki/w/a"));
+        assertFalse(HangulReadingEngine.isAllowed("https://namu.wiki.example.com/w/a"));
+        assertFalse(HangulReadingEngine.isAllowed("https://user@namu.wiki/w/a"));
+    }
+
+    @Test
+    public void titlesLoseWhatMusicServicesAdd() {
+        assertEquals("겨울 일기", HangulReadingEngine.titles("겨울 일기 (feat. 누구)", "아무개").get(0));
+        assertEquals("冬の日記", HangulReadingEngine.titles("Winter Diary - 冬の日記", "아무개").get(0));
+        assertEquals("冬の日記", HangulReadingEngine.titles("冬の日記 / 아무개", "아무개").get(0));
+        assertEquals("D/N/A", HangulReadingEngine.titles("D/N/A", "아무개").get(0));
+        assertEquals("冬の日記", HangulReadingEngine.titles("冬の日記 covered by 누구", "누구").get(0));
+    }
+
+    @Test
+    public void linesSplitAtOtherPlacesStillMatch() {
+        final List<String> lines = List.of("台所でスープを温める 窓の外は白い雪", "長靴を履いて", "出かけよう", "隣の犬が吠えている");
+        final WebLyricsMatcher.Match match = new HangulReadingEngine(null).match(
+                lines, Collections.nCopies(4, ""), LyricsPageText.parse(HANEUM_SONG));
+        assertEquals("부엌에서 수프를 데워 창밖은 하얀 눈", match.translations().get(0));
+        assertEquals(100, match.matchedPercent());
+    }
+
+    @Test
+    public void pagesAreReadWithoutScriptsAndFootnotes() {
+        final LyricsPageText page = LyricsPageText.parse(NAMUWIKI_SONG);
+        assertEquals("겨울 일기(아무개) - 나무위키", page.title());
+        assertTrue(page.lines().contains("台所でスープを温める"));
+        assertEquals(1, Collections.frequency(page.lines(), "窓の外は白い雪"));
+        // Broken markup must not end in an error.
+        assertEquals(List.of("a", "b"), LyricsPageText.parse("<div><p>a</div></p><p>b<br><ruby>").lines());
+    }
+}

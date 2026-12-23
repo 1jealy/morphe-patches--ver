@@ -23,7 +23,7 @@ public final class LyricsWebSearch {
 
     /** Where to look. Namuwiki and Tistory are searched with Google, which also finds the artist. */
     public enum Source {
-        NAVER, NAMUWIKI, TISTORY, GOOGLE
+        NAVER, HANEUM, NAMUWIKI, TISTORY, GOOGLE
     }
 
     /** Best source first. The Korean sites only have Korean translations. */
@@ -40,6 +40,8 @@ public final class LyricsWebSearch {
                 : pronunciation ? "lyrics romanized" : "lyrics translation " + language;
         return switch (source) {
             case NAVER -> naverUrl(title, artist, wanted);
+            // A site of only lyrics, which is searched by the title.
+            case HANEUM -> "https://haneum.site/songs?q=" + encode(title);
             case NAMUWIKI -> searchUrl("site:namu.wiki " + title, artist, wanted);
             case TISTORY -> searchUrl("site:tistory.com " + title, artist, wanted);
             case GOOGLE -> searchUrl(title, artist, wanted);

@@ -217,6 +217,10 @@ public class Settings extends SharedYouTubeSettings {
     /** Writes the readings of Japanese lyrics in Hangul. On by default only where Hangul is read. */
     public static final BooleanSetting LYRICS_HANGUL_READING = new BooleanSetting("morphe_music_lyrics_hangul_reading", "ko".equals(Locale.getDefault().getLanguage()), false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
     public static final BooleanSetting LYRICS_SHOW_STUDY_BUTTON = new BooleanSetting("morphe_music_lyrics_show_study_button", TRUE, false, parent(LYRICS_ENABLED));
+    /** Writes held vowels in Hangul readings (토우쿄우 rather than 토쿄). Korean pages mostly leave them out. */
+    public static final BooleanSetting LYRICS_HANGUL_LONG_VOWELS = new BooleanSetting("morphe_music_lyrics_hangul_long_vowels", FALSE, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_HANGUL_READING)));
+    /** Looks for Korean readings and translations of Japanese lyrics on Haneum and Namuwiki. */
+    public static final BooleanSetting LYRICS_WEB_LOOKUP = new BooleanSetting("morphe_music_lyrics_web_lookup", TRUE, false, parent(LYRICS_ENABLED));
     /** Percent of the lyrics a web page has to have for its translation to be used without asking, or "off". */
     public static final StringSetting LYRICS_WEB_AUTO_APPLY = new StringSetting("morphe_music_lyrics_web_auto_apply", "80", false, parent(LYRICS_ENABLED));
     /** The words saved from the study dialog, as JSON. */
