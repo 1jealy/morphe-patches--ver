@@ -25,6 +25,7 @@ import app.morphe.extension.music.patches.lyrics.model.TrackInfo;
 import app.morphe.extension.music.patches.lyrics.requests.LyricsRequests;
 import app.morphe.extension.music.patches.lyrics.storage.DownloadedLyricsStore;
 import app.morphe.extension.music.patches.lyrics.storage.LyricsCache;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -113,8 +114,28 @@ public final class LyricsTranslator {
         return out;
     }
 
+    /** Lines the user took from a web page replace those of every provider. */
     public static void translate(TrackInfo track, Lyrics lyrics, String source, Callback callback) {
         Utils.verifyOnMainThread();
+
+        final List<String> texts = new ArrayList<>(lyrics.lines().size());
+        for (LyricsLine line : lyrics.lines()) {
+            texts.add(line.text());
+        }
+        final List<String> imported = WebLyricsStore.translations(
+                track, texts, LyricsAvailability.translationLanguage());
+        if (imported == null) {
+            translateWithProviders(track, lyrics, source, callback);
+        } else if (WebLyricsStore.coversAll(texts, imported)) {
+            callback.onTranslated(imported, false, false, null, false, null);
+        } else {
+            translateWithProviders(track, lyrics, source,
+                    (lines, fromGoogle, fromAI, model, skipped, failureReason) -> callback.onTranslated(
+                            WebLyricsStore.overlay(lines, imported), fromGoogle, fromAI, model, false, null));
+        }
+    }
+
+    private static void translateWithProviders(TrackInfo track, Lyrics lyrics, String source, Callback callback) {
 
         List<String> lines = new ArrayList<>(lyrics.lines().size());
         for (LyricsLine line : lyrics.lines()) {

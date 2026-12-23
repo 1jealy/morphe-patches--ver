@@ -4950,10 +4950,52 @@ public final class LyricsPanelView extends FrameLayout
                 public void playLine(LyricsLine line, int index) {
                     seekToLyricsTime(line.startTimeMs(), index);
                 }
+
+                @Override
+                public void searchWeb() {
+                    final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
+                    if (track != null) {
+                        onWebSearch(track.title(), track.artist(), true);
+                    }
+                }
             });
         } catch (Exception ex) {
             Logger.printException(() -> "onStudyClicked failure", ex);
         }
+    }
+
+    @Override
+    public void onWebSearch(String title, String artist, boolean pronunciation) {
+        final Lyrics searched = lyrics;
+        WebLyricsDialog.show(getContext(), title, artist, pronunciation, (translation, reading) -> {
+            final Lyrics current = lyrics;
+            final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
+            // Another song may have started while the page was open. The import is saved for its own song.
+            if (current == null || track == null || searched == null || lineTextsDiffer(searched, current)) {
+                return;
+            }
+            PlayerLiveLyricsView.onSettingsChanged(true);
+            if (translation && LyricsAvailability.translation()) {
+                invalidateTranslate();
+                stashedTranslation = null;
+                clearTranslatedData();
+                if (Settings.LYRICS_TRANSLATE_ONLY.get()) {
+                    requestTranslateOnly(current);
+                } else {
+                    requestNormalTranslate(current, track);
+                }
+            }
+            if (reading && LyricsAvailability.romanization()) {
+                invalidateRomanize();
+                stashedRomanization = null;
+                clearRomanizedData();
+                if (Settings.LYRICS_ROMANIZE_ONLY.get()) {
+                    requestRomanizeOnly(current);
+                } else {
+                    requestNormalRomanize(current, track);
+                }
+            }
+        });
     }
 
     private void onRefreshLongPressed() {

@@ -23,7 +23,7 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import java.util.List;
-import java.util.function.BinaryOperator;
+import java.util.function.BiConsumer;
 
 import app.morphe.extension.music.patches.lyrics.LyricsManager;
 import app.morphe.extension.music.patches.lyrics.derive.QuickLRCClient;
@@ -32,7 +32,6 @@ import app.morphe.extension.music.patches.lyrics.model.Lyrics;
 import app.morphe.extension.music.patches.lyrics.model.TrackInfo;
 import app.morphe.extension.music.patches.lyrics.requests.LyricsRequests;
 import app.morphe.extension.music.patches.lyrics.storage.ImportedLyricsStore;
-import app.morphe.extension.music.patches.lyrics.study.LyricsWebSearch;
 import app.morphe.extension.music.settings.preference.ThemedInput;
 import app.morphe.extension.music.shared.VideoInformation;
 import app.morphe.extension.shared.ResourceUtils;
@@ -80,6 +79,8 @@ final class LyricsSearchDialog {
         void toastError(String message);
 
         void onConfirmSearch(String title, String artist, boolean defaultTerms);
+
+        void onWebSearch(String title, String artist, boolean pronunciation);
     }
 
     private LyricsSearchDialog() {
@@ -142,9 +143,9 @@ final class LyricsSearchDialog {
 
         // The same terms, for pages where someone wrote a translation or a reading of the song.
         addWebSearchButton(context, content, "morphe_music_lyrics_search_translation",
-                titleInput, artistInput, LyricsWebSearch::translationUrl);
+                titleInput, artistInput, (title, artist) -> callbacks.onWebSearch(title, artist, false));
         addWebSearchButton(context, content, "morphe_music_lyrics_search_pronunciation",
-                titleInput, artistInput, LyricsWebSearch::pronunciationUrl);
+                titleInput, artistInput, (title, artist) -> callbacks.onWebSearch(title, artist, true));
 
         final SlideDialog[] dialogRef = new SlideDialog[1];
 
@@ -342,7 +343,7 @@ final class LyricsSearchDialog {
     /** Adds a full-width 48dp button below the other search controls. */
     private static void addWebSearchButton(Context context, LinearLayout content, String labelKey,
                                            TextView titleInput, TextView artistInput,
-                                           BinaryOperator<String> url) {
+                                           BiConsumer<String, String> search) {
         Button button = CustomDialog.createButton(context, str(labelKey), null);
         addTallButton(content, button);
         button.setOnClickListener(view -> {
@@ -352,7 +353,7 @@ final class LyricsSearchDialog {
                 Utils.showToastShort(str("morphe_music_lyrics_search_empty"));
                 return;
             }
-            Utils.openLink(url.apply(title, artist));
+            search.accept(title, artist);
         });
     }
 

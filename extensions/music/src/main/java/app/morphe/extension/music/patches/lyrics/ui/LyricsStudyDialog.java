@@ -62,6 +62,8 @@ final class LyricsStudyDialog {
         String translationAt(LyricsLine line, int index);
 
         void playLine(LyricsLine line, int index);
+
+        void searchWeb();
     }
 
     /** One line, ready to be shown. The meanings are null until they are fetched. */
@@ -138,6 +140,11 @@ final class LyricsStudyDialog {
         addAction(actions, str("morphe_music_lyrics_study_next"), () -> move(1));
         sheet.addView(actions);
 
+        final LinearLayout web = row();
+        web.setPadding(0, Dim.dp8, 0, 0);
+        addAction(web, str("morphe_music_lyrics_web_title"), this::searchWeb);
+        sheet.addView(web);
+
         dialog = SheetBottomDialog.createSlideDialog(context, sheet);
         dialog.setOnDismissListener(d -> {
             generation++;
@@ -148,6 +155,12 @@ final class LyricsStudyDialog {
     private void open() {
         showLine();
         dialog.show();
+    }
+
+    /** The imported lines are shown in the lyrics, so the study dialog makes room for them. */
+    private void searchWeb() {
+        dialog.dismissImmediately();
+        host.searchWeb();
     }
 
     private void move(int by) {

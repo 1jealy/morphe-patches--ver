@@ -40,6 +40,18 @@ public final class JapaneseWordAnalyzer {
         while (at < tokens.size()) {
             final Token head = tokens.get(at);
             int end = at + 1;
+            if ("数".equals(head.posDetail1())) {
+                // A number and its counter are one word: 一人, 三本.
+                while (end < tokens.size() && "数".equals(tokens.get(end).posDetail1())) {
+                    end++;
+                }
+                if (end < tokens.size() && "接尾".equals(tokens.get(end).posDetail1())) {
+                    end++;
+                }
+                words.add(toWord(tokens.subList(at, end)));
+                at = end;
+                continue;
+            }
             if (!isJapaneseWord(head)) {
                 at = end;
                 continue;
@@ -63,6 +75,11 @@ public final class JapaneseWordAnalyzer {
             out.append(word.reading().isEmpty() ? word.surface() : word.reading());
         }
         return out.toString();
+    }
+
+    /** How a whole line is said, in Hangul. */
+    public static String lineHangul(String line, KuromojiTokenizer tokenizer) {
+        return HangulPronunciation.fromRomaji(KuromojiRomanizer.romanizeLine(line, tokenizer), line);
     }
 
     /** The reading of a word on its own, such as the base form of a verb. */
@@ -108,7 +125,8 @@ public final class JapaneseWordAnalyzer {
         final String reading = hiragana(tokens);
         final WordType type = typeOf(head);
         final String said = type == WordType.PARTICLE ? spokenParticle(surface.toString(), reading) : reading;
-        return new StudyWord(surface.toString(), head.basicForm(), reading,
+        final boolean counted = "数".equals(head.posDetail1());
+        return new StudyWord(surface.toString(), counted ? surface.toString() : head.basicForm(), reading,
                 said.isEmpty() ? "" : HangulPronunciation.fromKana(said), type);
     }
 

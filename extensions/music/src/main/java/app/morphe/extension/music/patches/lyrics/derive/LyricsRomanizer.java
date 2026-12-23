@@ -31,6 +31,8 @@ import app.morphe.extension.music.patches.lyrics.romanizers.LocalRomanizer;
 import app.morphe.extension.music.patches.lyrics.romanizers.RimeDictionaryStore;
 import app.morphe.extension.music.patches.lyrics.romanizers.ScriptDetector;
 import app.morphe.extension.music.patches.lyrics.storage.LyricsCache;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
+import app.morphe.extension.music.patches.lyrics.study.WebReadingMerger;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -284,8 +286,52 @@ public final class LyricsRomanizer {
         return text != null && (text.contains("~") || text.contains("～"));
     }
 
+    /** Lines whose reading the user took from a web page are corrected with it. */
     public static void romanize(TrackInfo track, Lyrics lyrics, String source, Callback callback) {
         Utils.verifyOnMainThread();
+
+        final List<String> texts = new ArrayList<>(lyrics.lines().size());
+        for (LyricsLine line : lyrics.lines()) {
+            texts.add(line.text());
+        }
+        final List<String> imported = LyricsRequests.isRomanizationOff()
+                ? null : WebLyricsStore.readings(track, texts);
+        if (imported == null) {
+            romanizeWithProviders(track, lyrics, source, callback);
+            return;
+        }
+        romanizeWithProviders(track, lyrics, source,
+                (lines, fromGoogle, fromAI, model, perWord, localDictionary, fromEmbedded, skipped) -> {
+                    final List<LyricsLine> merged = mergeImported(lyrics, lines, imported);
+                    callback.onRomanized(merged, fromGoogle, fromAI, model,
+                            perWord || LyricsMerge.anyWordHasRomaji(merged), localDictionary, fromEmbedded, false);
+                });
+    }
+
+    /** Only lines the import reads differently change, so the others keep their word timings. */
+    static List<LyricsLine> mergeImported(Lyrics lyrics, @Nullable List<LyricsLine> readings, List<String> imported) {
+        final List<LyricsLine> originals = lyrics.lines();
+        final boolean complete = readings != null && readings.size() == originals.size();
+        final List<LyricsLine> merged = new ArrayList<>(originals.size());
+        for (int i = 0; i < originals.size(); i++) {
+            final LyricsLine original = originals.get(i);
+            final LyricsLine reading = complete ? readings.get(i) : null;
+            final String text = reading == null || reading.text() == null ? "" : reading.text();
+            if (imported.get(i).isEmpty()) {
+                merged.add(reading != null ? reading : new LyricsLine(original.startTimeMs(), ""));
+                continue;
+            }
+            final String corrected = WebReadingMerger.merge(
+                    imported.get(i), isPurelyLatinScript(text) ? text : "");
+            merged.add(corrected.equals(text) && reading != null ? reading
+                    : new LyricsLine(original.startTimeMs(), original.endTimeMs(), corrected,
+                            Collections.emptyList(), original.agentId(), original.isDuet(), original.isBG(),
+                            original.songPart()));
+        }
+        return alignLinesToWordSync(lyrics, merged);
+    }
+
+    private static void romanizeWithProviders(TrackInfo track, Lyrics lyrics, String source, Callback callback) {
 
         if (LyricsRequests.isRomanizationOff()) {
             callback.onRomanized(null, false, false, null, false, null, false, true);

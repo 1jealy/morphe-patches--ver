@@ -17,19 +17,40 @@ import app.morphe.extension.music.patches.lyrics.LyricsAvailability;
 /** Web searches for a song's translation or reading, and for the dictionary entry of a word. */
 public final class LyricsWebSearch {
 
+    /** The words Korean pages title these posts with. */
+    private static final String KOREAN_TRANSLATION = "가사 해석";
+    private static final String KOREAN_PRONUNCIATION = "가사 발음 해석";
+
     private LyricsWebSearch() {
     }
 
-    /** Korean pages title these posts 해석 or 발음, so a Korean user searches with those words. */
+    /**
+     * Most Korean translations and readings are blog posts, which Naver finds better. Other
+     * languages are searched with Google.
+     */
     public static String translationUrl(String title, String artist) {
-        final String language = LyricsAvailability.translationLanguage();
-        return searchUrl(title, artist, isKorean(language)
-                ? "가사 해석" : "lyrics translation " + language);
+        return isKorean(LyricsAvailability.translationLanguage())
+                ? naverUrl(title, artist, KOREAN_TRANSLATION) : googleTranslationUrl(title, artist);
     }
 
     public static String pronunciationUrl(String title, String artist) {
+        return isKorean(LyricsAvailability.translationLanguage())
+                ? naverUrl(title, artist, KOREAN_PRONUNCIATION) : googlePronunciationUrl(title, artist);
+    }
+
+    public static String googleTranslationUrl(String title, String artist) {
+        final String language = LyricsAvailability.translationLanguage();
+        return searchUrl(title, artist, isKorean(language)
+                ? KOREAN_TRANSLATION : "lyrics translation " + language);
+    }
+
+    public static String googlePronunciationUrl(String title, String artist) {
         return searchUrl(title, artist, isKorean(LyricsAvailability.translationLanguage())
-                ? "가사 발음" : "lyrics romanized");
+                ? KOREAN_PRONUNCIATION : "lyrics romanized");
+    }
+
+    static String naverUrl(String title, String artist, String wanted) {
+        return "https://m.search.naver.com/search.naver?query=" + encode((title + " " + artist + " " + wanted).trim());
     }
 
     public static String dictionaryUrl(String word) {
