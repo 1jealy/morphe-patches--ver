@@ -47,8 +47,9 @@ public final class ProcessingProviders {
     public static final List<String> ROMANIZATION_ORDER =
             List.of(EMBEDDED, GOOGLE, LOCAL, RIME, ICU, OPENAI_COMPATIBLE, GEMINI_NANO);
 
+    /** The better services come before Google, which always answers and would keep them from being asked. */
     public static final String DEFAULT_TRANSLATION_ORDER =
-            "embedded,google,-openai_compatible,-deepl,-gemini_nano";
+            "embedded,-openai_compatible,-deepl,google,-gemini_nano";
     public static final String DEFAULT_ROMANIZATION_ORDER =
             "embedded,google,-local,-rime,icu,-openai_compatible,-gemini_nano";
     /** Endpoints offered by name, in the order they are listed. */

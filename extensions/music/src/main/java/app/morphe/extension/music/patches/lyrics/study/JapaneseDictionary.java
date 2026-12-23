@@ -67,7 +67,7 @@ public final class JapaneseDictionary {
     private final StudyDataFile entries;
     private final Map<String, List<Entry>> lookedUp = new LinkedHashMap<>(16, .75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, List<Entry>> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, List<JapaneseDictionary.Entry>> eldest) {
             return size() > REMEMBERED;
         }
     };

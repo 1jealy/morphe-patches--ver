@@ -67,6 +67,27 @@ public final class WebLyricsMatcher {
                     ? other : this;
         }
 
+        /** With the lines this one lacks taken from another page of the same song. */
+        public Match filledFrom(Match other) {
+            return new Match(fill(translations, other.translations), fill(readings, other.readings),
+                    Math.max(matchedPercent, other.matchedPercent), lineCount);
+        }
+
+        /** Whether nearly every line has both, so another page could hardly add to it. */
+        public boolean isComplete() {
+            return Math.min(translationCount(), readingCount()) * 10 >= lineCount * 9;
+        }
+
+        private static List<String> fill(List<String> lines, List<String> other) {
+            final List<String> filled = new ArrayList<>(lines);
+            for (int i = 0; i < filled.size(); i++) {
+                if (filled.get(i).isEmpty()) {
+                    filled.set(i, other.get(i));
+                }
+            }
+            return filled;
+        }
+
         public int translationCount() {
             return count(translations);
         }

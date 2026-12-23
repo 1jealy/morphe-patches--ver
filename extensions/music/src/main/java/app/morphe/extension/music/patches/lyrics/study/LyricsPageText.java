@@ -33,6 +33,9 @@ record LyricsPageText(List<String> lines, List<String> links, String title) {
     private static final Pattern TAG = Pattern.compile(
             "<!--.*?-->|<(/?)([a-zA-Z][a-zA-Z0-9]*)((?:\"[^\"]*\"|'[^']*'|[^>\"'])*)>", Pattern.DOTALL);
     private static final Pattern HREF = Pattern.compile("(?i)\\shref\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')");
+    /** Haneum opens the songs it found with a script on the card rather than with a link. */
+    private static final Pattern CLICK = Pattern.compile(
+            "(?i)\\sonclick\\s*=\\s*\"[^\"]*\\blocation(?:\\.href)?\\s*=\\s*'(/songs/[^'\"]+)'");
     private static final Pattern CLASS = Pattern.compile("(?i)\\sclass\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')");
     private static final Pattern REPEAT_MARK = Pattern.compile("[xX×]\\s*\\d{1,3}");
     private static final Pattern FOOTNOTE_MARK = Pattern.compile("\\[\\d+]");
@@ -134,6 +137,10 @@ record LyricsPageText(List<String> lines, List<String> links, String title) {
                 if (href.startsWith("/w/") || href.startsWith("/songs/")) {
                     links.add(href);
                 }
+            }
+            final Matcher click = CLICK.matcher(attributes);
+            if (click.find()) {
+                links.add(HtmlEntities.decode(click.group(1)).split("#", 2)[0]);
             }
             final Element parent = open.peek();
             if (name.equals("p") && parent != null && parent.columns != null) {

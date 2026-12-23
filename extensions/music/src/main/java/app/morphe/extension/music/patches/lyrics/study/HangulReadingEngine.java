@@ -52,6 +52,8 @@ final class HangulReadingEngine {
     static final String NAMUWIKI = "namu.wiki";
 
     private static final int MAX_PAGES = 16;
+    /** Pages to look at after one that fits but lacks readings or translations of some lines. */
+    private static final int MAX_PAGES_TO_FILL = 3;
     /** Below this share of the lyrics a page is not worth showing to the user. */
     private static final int MIN_SUGGESTED_PERCENT = 40;
     private static final int MAX_LYRICS_CHARS = 40_000;
@@ -162,7 +164,30 @@ final class HangulReadingEngine {
                 rows.add(new Row(original, reading, translation));
             }
         }
-        return rows;
+        return withReadingsInPlace(rows);
+    }
+
+    /**
+     * A page that only has readings, which the dictionary reads differently, would pass them off as
+     * translations. Single Korean lines can look like Japanese, so the page as a whole decides.
+     */
+    private static List<Row> withReadingsInPlace(List<Row> rows) {
+        int translated = 0;
+        int japanese = 0;
+        for (Row row : rows) {
+            if (!row.translation().isEmpty()) {
+                translated++;
+                japanese += HangulPhonetics.looksJapanese(row.translation()) ? 1 : 0;
+            }
+        }
+        if (translated < 3 || japanese * 3 < translated * 2) {
+            return rows;
+        }
+        final List<Row> corrected = new ArrayList<>(rows.size());
+        for (Row row : rows) {
+            corrected.add(row.reading().isEmpty() ? new Row(row.original(), row.translation(), "") : row);
+        }
+        return corrected;
     }
 
     private static boolean isKorean(String text) {
@@ -519,7 +544,10 @@ final class HangulReadingEngine {
         final Set<String> visited = new HashSet<>();
         IOException failure = null;
         Found closest = null;
-        while (visited.size() < MAX_PAGES && !Thread.currentThread().isInterrupted()) {
+        // The first page that fits, with the lines it lacks from later ones.
+        Found used = null;
+        int maximum = MAX_PAGES;
+        while (visited.size() < maximum && !Thread.currentThread().isInterrupted()) {
             final Step step = !pages.isEmpty() ? new Step(pages.poll(), Kind.PAGE) : steps.poll();
             if (step == null) {
                 break;
@@ -548,7 +576,15 @@ final class HangulReadingEngine {
                 case PAGE -> {
                     final Match match = match(originals, sounds, page);
                     if (match.fits(minimumPercent)) {
-                        return new Found(match, url, true);
+                        if (used == null) {
+                            maximum = Math.min(MAX_PAGES, visited.size() + MAX_PAGES_TO_FILL);
+                        }
+                        used = used == null ? new Found(match, url, true)
+                                : new Found(used.match().filledFrom(match), used.url(), true);
+                        if (used.match().isComplete()) {
+                            return used;
+                        }
+                        continue;
                     }
                     if (match.matchedPercent() >= MIN_SUGGESTED_PERCENT
                             && match.translationCount() + match.readingCount() > 0
@@ -564,6 +600,9 @@ final class HangulReadingEngine {
                     }
                 }
             }
+        }
+        if (used != null) {
+            return used;
         }
         if (closest == null && failure != null) {
             throw failure;

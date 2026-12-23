@@ -220,7 +220,7 @@ public class ProcessingProvidersTest {
 
     @Test
     public void defaultTranslationOrder() {
-        assertEquals("embedded,google,-openai_compatible,-deepl,-gemini_nano",
+        assertEquals("embedded,-openai_compatible,-deepl,google,-gemini_nano",
                 ProcessingProviders.DEFAULT_TRANSLATION_ORDER);
     }
 

@@ -105,6 +105,47 @@ public class HangulReadingEngineTest {
         assertEquals(2, site.asked.size());
     }
 
+    private static final String CARDS = "<div class=\"card\" onclick=\"location.href='/songs/Winter_A'\"><h2>1</h2></div>"
+            + "<div class=\"card\" onclick=\"location.href='/songs/Winter_B'\"><h2>2</h2></div>";
+
+    @Test
+    public void songsThatOpenWithAScriptAreFound() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://haneum.site/songs?q=겨울 일기", CARDS);
+        site.pages.put("https://haneum.site/songs/Winter_A", HANEUM_SONG);
+        assertEquals("https://haneum.site/songs/Winter_A", site.resolve("겨울 일기", new HashSet<>()).url());
+    }
+
+    @Test
+    public void linesAPageLacksComeFromAnotherOne() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://haneum.site/songs?q=겨울 일기", CARDS);
+        // Only translations, and one line short.
+        site.pages.put("https://haneum.site/songs/Winter_A", "<p>台所でスープを温める<br>부엌에서 수프를 끓여<br>"
+                + "窓の外は白い雪<br>창밖엔 흰 눈<br>長靴を履いて出かけよう<br>장화를 신고 나서자<br>隣の犬が吠えている</p>");
+        site.pages.put("https://haneum.site/songs/Winter_B", HANEUM_SONG);
+        final Found found = new HangulReadingEngine(null).resolve(
+                "겨울 일기", "아무개", LINES, SOUNDS, 70, new HashSet<>(), site);
+        assertEquals("https://haneum.site/songs/Winter_A", found.url());
+        assertEquals("부엌에서 수프를 끓여", found.match().translations().get(0));
+        assertEquals("옆집 개가 짖고 있어", found.match().translations().get(4));
+        assertEquals(4, found.match().readingCount());
+        assertEquals(3, site.asked.size());
+    }
+
+    @Test
+    public void aPageThatIsAllThereIsStillUsesNoMoreThanAFewRequests() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://haneum.site/songs?q=겨울 일기", CARDS);
+        site.pages.put("https://haneum.site/songs/Winter_A", "<p>台所でスープを温める<br>부엌에서 수프를 끓여<br>"
+                + "窓の外は白い雪<br>창밖엔 흰 눈<br>長靴を履いて出かけよう<br>장화를 신고 나서자<br>"
+                + "隣の犬が吠えている<br>옆집 개가 짖어</p>");
+        final Found found = site.resolve("겨울 일기", new HashSet<>());
+        assertEquals(4, found.match().translationCount());
+        assertEquals(0, found.match().readingCount());
+        assertTrue(site.asked.size() <= 5);
+    }
+
     @Test
     public void findsTheSongInAFoldedNamuwikiTable() throws IOException {
         final Site site = new Site();

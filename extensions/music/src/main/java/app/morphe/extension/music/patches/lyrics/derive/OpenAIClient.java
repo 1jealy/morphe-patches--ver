@@ -88,6 +88,8 @@ public final class OpenAIClient {
             - When a sentence runs over several lines, split its translation over the same lines so each reads naturally on its own
             - Use an idiom of {language} in place of a literal rendering when the original is an idiom
             - Translate a repeated line the same way every time
+            - Keep images and metaphors as images; do not explain them or add anything the original does not say
+            - If {language} is Korean (ko): write lyrics as a Korean fan translator would. Avoid translationese such as "~의 ~의", "~에 의해", "~하는 것" and needless 나/너/당신/그녀; leave the pronoun out where Korean would. Pick 해체 or 해요체 from the voice of the song and keep it. Never write the reading of the original in Hangul in place of a translation
             
             CRITICAL RULES:
             - Output exactly {count} numbered lines (same as input count)
