@@ -64,7 +64,7 @@ public final class KanjiDictionary {
             return null;
         }
         final String[] fields = new String(record, StandardCharsets.UTF_8).split("\t", -1);
-        return new Kanji(character, fields[0], number(fields[1]), number(fields[2]), number(fields[3]), fields[4],
+        return new Kanji(character, names(fields[0]), number(fields[1]), number(fields[2]), number(fields[3]), fields[4],
                 readings(fields[5]), readings(fields[6]));
     }
 
@@ -91,6 +91,13 @@ public final class KanjiDictionary {
             found.add(stroke);
         }
         return found;
+    }
+
+    /** The names come from two sources, which can both have the same one. */
+    static String names(String field) {
+        final String[] names = field.split(" / |, ");
+        final Set<String> different = new LinkedHashSet<>(List.of(names));
+        return different.size() == names.length ? field : String.join(", ", different);
     }
 
     private static List<Reading> readings(String field) {

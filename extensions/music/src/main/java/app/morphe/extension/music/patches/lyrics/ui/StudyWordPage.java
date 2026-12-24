@@ -43,8 +43,9 @@ final class StudyWordPage extends LyricsStudyDialog.Page {
 
     private final LyricsStudyDialog dialog;
     private final LineWord word;
+    /** Not known yet if the page is opened before the lyrics are split into words. */
     @Nullable
-    private final SongWord inSong;
+    private SongWord inSong;
 
     StudyWordPage(LyricsStudyDialog dialog, LineWord word, @Nullable SongWord inSong) {
         this.dialog = dialog;
@@ -61,6 +62,9 @@ final class StudyWordPage extends LyricsStudyDialog.Page {
 
     @Override
     void fill(LinearLayout content) {
+        if (inSong == null && dialog.vocabulary != null) {
+            inSong = dialog.vocabulary.find(word.key());
+        }
         final StudyViews views = dialog.views;
         final Entry entry = word.entry();
         final SavedWord saved = VocabularyStore.find(Kind.WORD, word.key());

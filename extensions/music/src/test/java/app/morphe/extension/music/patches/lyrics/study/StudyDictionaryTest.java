@@ -13,6 +13,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.BeforeClass;
@@ -23,9 +24,11 @@ import java.io.FileInputStream;
 import java.util.List;
 
 import app.morphe.extension.music.patches.lyrics.LyricsTestEnv;
+import app.morphe.extension.music.patches.lyrics.romanizers.JapaneseWordAnalyzer.StudyWord;
 import app.morphe.extension.music.patches.lyrics.romanizers.JapaneseWordAnalyzer.WordType;
 import app.morphe.extension.music.patches.lyrics.study.JapaneseDictionary.Entry;
 import app.morphe.extension.music.patches.lyrics.study.KanjiDictionary.Kanji;
+import app.morphe.extension.music.patches.lyrics.study.SongVocabulary.LineWord;
 
 /** Reads the files that the patch puts in the app. */
 public class StudyDictionaryTest {
@@ -98,6 +101,34 @@ public class StudyDictionaryTest {
         assertEquals("", kanji.find("空").oldForm());
         assertNull(kanji.find("あ"));
         assertTrue(kanji.strokes("あ").isEmpty());
+    }
+
+    @Test
+    public void kanjiNamesAreNotRepeated() {
+        assertEquals("내릴 강, 항복할 항", kanji.find("降").meaning());
+        assertEquals("꿈 몽", KanjiDictionary.names("꿈 몽"));
+        assertEquals("즐길 락 / 노래 악", KanjiDictionary.names("즐길 락 / 노래 악"));
+    }
+
+    private static LineWord word(String surface, boolean expression) {
+        return new LineWord(new StudyWord(surface, surface, "", "", WordType.OTHER, List.of(), ""),
+                "", null, "", expression);
+    }
+
+    @Test
+    public void wordOfALineIsFoundByItsLetter() {
+        final String line = "君と、 歩いた 君";
+        final List<LineWord> split = List.of(word("君", false), word("と", false),
+                word("歩いた君", true), word("歩いた", false), word("君", false));
+        assertSame(split.get(0), SongVocabulary.wordAt(split, line, 0));
+        assertSame(split.get(1), SongVocabulary.wordAt(split, line, 1));
+        // The comma.
+        assertNull(SongVocabulary.wordAt(split, line, 2));
+        assertSame(split.get(3), SongVocabulary.wordAt(split, line, 3));
+        assertSame(split.get(3), SongVocabulary.wordAt(split, line, 5));
+        // The same word again is the second one.
+        assertSame(split.get(4), SongVocabulary.wordAt(split, line, 6));
+        assertNull(SongVocabulary.wordAt(split, line, 7));
     }
 
     @Test

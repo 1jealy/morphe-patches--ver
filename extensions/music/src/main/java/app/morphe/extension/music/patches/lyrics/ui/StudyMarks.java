@@ -122,16 +122,24 @@ final class StudyMarks {
     }
 
     private static void applyToggleSaved(LyricsStudyDialog dialog, LineWord word, String line) {
+        applyToggleSaved(word, dialog.song, line);
+    }
+
+    static void applyToggleSaved(LineWord word, String song, String line) {
         if (VocabularyStore.contains(word.key())) {
             VocabularyStore.remove(word.key());
         } else {
-            save(dialog, word, line);
+            save(word, song, line);
         }
     }
 
     private static void save(LyricsStudyDialog dialog, LineWord word, String line) {
+        save(word, dialog.song, line);
+    }
+
+    private static void save(LineWord word, String song, String line) {
         KnownWords.remove(word.key());
-        if (!VocabularyStore.add(toSaved(word, dialog.song, line))) {
+        if (!VocabularyStore.add(toSaved(word, song, line))) {
             Utils.showToastShort(str("morphe_music_lyrics_vocabulary_full"));
         }
     }

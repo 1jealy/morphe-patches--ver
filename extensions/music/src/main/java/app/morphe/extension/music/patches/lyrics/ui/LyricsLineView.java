@@ -248,6 +248,10 @@ final class LyricsLineView extends TextView {
     boolean smallRunHoldsWords;
     float lastTouchY;
     float lastTouchX;
+    /** Tells one touch from another, and a tap from a click of an accessibility service. */
+    long lastTouchDownTime;
+    /** How far next to a letter a touch still means it. */
+    private static final int TOUCH_REACH_PX = Dim.dp12;
     private final Paint layerPaint = new Paint();
     private int baseTextAlpha = 255;
     float lineAlpha = 1f;
@@ -1545,6 +1549,80 @@ final class LyricsLineView extends TextView {
         animator.start();
     }
 
+    /** @param letter Which letter of the text is meant, counted without spaces. */
+    record TouchedText(String text, int letter) {
+    }
+
+    /** The lyric itself with the letter under the last touch. Null for a translation, a reading or no text. */
+    @Nullable
+    TouchedText touchedText() {
+        final float x = lastTouchX - textOriginX();
+        final float y = lastTouchY - textOriginY();
+        final SyllableRomanCache syllables = syllableCache;
+        return syllables != null && syllables.active
+                ? touchedSyllable(syllables, x, y) : touchedLetter(getLayout(), x, y);
+    }
+
+    /** The letters are drawn in groups, which move apart to make room for the readings. */
+    @Nullable
+    private TouchedText touchedSyllable(SyllableRomanCache syllables, float x, float y) {
+        final boolean onTranslation = syllables.transLayout != null && y >= syllables.transTopY
+                && y <= syllables.transTopY + syllables.transLayout.getHeight();
+        final boolean onReading = syllables.romaLayout != null && !syllables.hasSyllableRomanization
+                && y >= syllables.romaTopY && y <= syllables.romaTopY + syllables.romaLayout.getHeight();
+        if (syllables.animator == null || y < syllables.mainTopY || onTranslation || onReading) {
+            return null;
+        }
+        syllables.animator.ensureRenderState();
+        final List<VisualCluster> clusters = syllables.animator.clusters;
+        final float letterSize = getTextSize();
+        int touched = -1;
+        float nearest = Float.MAX_VALUE;
+        for (int i = 0; i < clusters.size(); i++) {
+            final VisualCluster cluster = clusters.get(i);
+            final float left = syllables.animator.statics.baseX()[i];
+            final float middle = syllables.mainTopY + syllables.animator.statics.baseY()[i] + letterSize * 0.6f;
+            final float besides = Math.max(0, Math.max(left - x, x - left - cluster.width()));
+            final float above = Math.abs(y - middle);
+            // The row matters more than the letter, as the readings are between the rows.
+            final float distance = besides + above * 4;
+            if (besides <= TOUCH_REACH_PX && above <= letterSize * 1.6f && distance < nearest) {
+                nearest = distance;
+                final int count = Math.max(1, cluster.end() - cluster.start());
+                final int within = cluster.width() <= 0 ? 0 : (int) ((x - left) / cluster.width() * count);
+                touched = cluster.start() + Math.max(0, Math.min(count - 1, within));
+            }
+        }
+        final String text = syllables.animator.formattedMainText;
+        return touched < 0 ? null : new TouchedText(text, LyricsTextUtils.lettersBefore(text, touched));
+    }
+
+    @Nullable
+    private TouchedText touchedLetter(@Nullable Layout layout, float x, float y) {
+        if (layout == null || y < 0 || y > layout.getHeight()) {
+            return null;
+        }
+        final int row = layout.getLineForVertical((int) y);
+        if (x < layout.getLineLeft(row) - TOUCH_REACH_PX || x > layout.getLineRight(row) + TOUCH_REACH_PX) {
+            return null;
+        }
+        // The offset is the nearest gap between two letters, which can be the one after the letter.
+        int offset = layout.getOffsetForHorizontal(row, x);
+        if (offset > layout.getLineStart(row)
+                && (offset >= layout.getLineEnd(row) || x < layout.getPrimaryHorizontal(offset))) {
+            offset--;
+        }
+        final String text = layout.getText().toString();
+        final int start = Math.max(0, Math.min(originalTextStart, text.length()));
+        final int newline = text.indexOf('\n', start);
+        final int end = newline < 0 ? text.length() : newline;
+        if (offset < start || offset >= end) {
+            return null;
+        }
+        final String original = text.substring(start, end);
+        return new TouchedText(original, LyricsTextUtils.lettersBefore(original, offset - start));
+    }
+
     @Nullable
     String getCopyTextForTouch(float touchX, float touchY) {
         SyllableRomanCache syllables = syllableCache;
@@ -1693,6 +1771,7 @@ final class LyricsLineView extends TextView {
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
             lastTouchY = event.getY();
             lastTouchX = event.getX();
+            lastTouchDownTime = event.getDownTime();
         }
         return super.onTouchEvent(event);
     }

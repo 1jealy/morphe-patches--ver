@@ -103,6 +103,8 @@ import app.morphe.extension.music.patches.lyrics.model.LyricsRetiming;
 import app.morphe.extension.music.patches.lyrics.model.TrackInfo;
 import app.morphe.extension.music.patches.lyrics.model.Word;
 import app.morphe.extension.music.patches.lyrics.requests.LyricsRequests;
+import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiDictStore;
+import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiTokenizer;
 import app.morphe.extension.music.patches.lyrics.romanizers.RimeDictionaryStore;
 import app.morphe.extension.music.patches.lyrics.romanizers.RubyGenerator;
 import app.morphe.extension.music.patches.lyrics.romanizers.ScriptDetector;
@@ -111,6 +113,9 @@ import app.morphe.extension.music.patches.lyrics.session.MiniplayerLyrics;
 import app.morphe.extension.music.patches.lyrics.storage.LyricsFileSaver;
 import app.morphe.extension.music.settings.preference.LyricsDuetPaletteSheet;
 import app.morphe.extension.music.patches.lyrics.ui.GapLineView.GapInterval;
+import app.morphe.extension.music.patches.lyrics.study.SongVocabulary;
+import app.morphe.extension.music.patches.lyrics.study.SongVocabulary.LineWord;
+import app.morphe.extension.music.patches.lyrics.study.StudyData;
 import app.morphe.extension.music.patches.lyrics.study.WebLyricsLookup;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.music.shared.VideoInformation;
@@ -149,6 +154,9 @@ public final class LyricsPanelView extends FrameLayout
 
     /** How long auto scrolling stays off after the user touches the panel. */
     private static final long MANUAL_SCROLL_PAUSE_MILLISECONDS = 5000;
+    private static final long WORD_POPUP_FADE_MILLISECONDS = 120;
+    /** Longer than a tap, and than looking up the next word. */
+    private static final long WORD_POPUP_RESUME_MILLISECONDS = 900;
 
     private static final long MIN_TICK_INTERVAL_MS = 50;
 
@@ -366,6 +374,18 @@ public final class LyricsPanelView extends FrameLayout
     private final Paint sharePillFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF sharePillRect = new RectF();
     private boolean isShareSelectionMode;
+    private long lastTouchDownTime;
+    /** What the last tapped word means. Null if it is not on screen. */
+    @Nullable
+    private StudyWordPopup wordPopup;
+    /** The lyrics wait for the popup without looking like they do when the user scrolls them. */
+    private boolean popupHoldsScroll;
+    /** The touch that closed the popup, which does nothing else unless it is on another word. */
+    private long popupClosedByTouch = -1;
+    private boolean touchStartedOnPopup;
+    private int wordRequestId;
+    /** Shown once, as the lyrics are of little use if no tap seeks. */
+    private static boolean dictionaryOffered;
     private boolean shareExportInProgress;
     private final ProgressBar progressBar;
     private final TextView transcribePromptView;
@@ -1258,15 +1278,32 @@ public final class LyricsPanelView extends FrameLayout
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            touchStartedOnPopup = isTouchOnWordPopup(event);
+            if (wordPopup != null && !touchStartedOnPopup) {
+                popupClosedByTouch = event.getDownTime();
+                closeWordPopup(true);
+            }
+        }
+        if (touchStartedOnPopup) {
+            return super.dispatchTouchEvent(event);
+        }
         if (!isTouchOnJumpButton(event)) {
             trackScrollDrag(event);
         }
         return super.dispatchTouchEvent(event);
     }
 
+    private boolean isTouchOnWordPopup(MotionEvent event) {
+        final View popup = wordPopup;
+        return popup != null && event.getX() >= popup.getLeft() && event.getX() < popup.getRight()
+                && event.getY() >= popup.getTop() && event.getY() < popup.getBottom();
+    }
+
     private void trackScrollDrag(MotionEvent event) {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN -> {
+                lastTouchDownTime = event.getDownTime();
                 touchDownX = event.getX();
                 touchDownY = event.getY();
                 followState.setDraggingScroll(false);
@@ -1295,7 +1332,10 @@ public final class LyricsPanelView extends FrameLayout
             handler.removeCallbacks(resumeFollowRunnable);
             return;
         }
-        final boolean wasBrowsing = followState.isBrowsing();
+        final boolean wasBrowsing = followState.isBrowsing() && !popupHoldsScroll;
+        popupHoldsScroll = false;
+        // A word tapped just before is not where it was any more.
+        wordRequestId++;
         followState.noteUserScroll(SystemClock.uptimeMillis() + MANUAL_SCROLL_PAUSE_MILLISECONDS);
         if (!wasBrowsing) {
             showJumpToCurrentButton();
@@ -1325,6 +1365,12 @@ public final class LyricsPanelView extends FrameLayout
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (wordPopup != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
+                closeWordPopup(true);
+            }
+            return true;
+        }
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && fullscreenController.isFullscreen()) {
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) {
                 fullscreenController.onBackPressed();
@@ -1347,7 +1393,7 @@ public final class LyricsPanelView extends FrameLayout
             return true;
         }
         if (isTouchOnJumpButton(event) || isTouchOnShareSelectionBar(event)
-                || isTouchOnOffsetBar(event)) {
+                || isTouchOnOffsetBar(event) || touchStartedOnPopup) {
             return false;
         }
         if (!isShareSelectionMode) {
@@ -1523,6 +1569,7 @@ public final class LyricsPanelView extends FrameLayout
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         try {
+            closeWordPopup(false);
             if (pendingAnchorScroll != null) {
                 linesContainer.getViewTreeObserver().removeOnPreDrawListener(pendingAnchorScroll);
                 pendingAnchorScroll = null;
@@ -1920,6 +1967,7 @@ public final class LyricsPanelView extends FrameLayout
 
     /** Leaving the panel returns offset adjustment, SponsorBlock recording and sharing to normal. */
     private void resetTransientModes() {
+        closeWordPopup(true);
         if (offsetState.isRecording()) {
             stopSbRecording();
         }
@@ -2818,7 +2866,7 @@ public final class LyricsPanelView extends FrameLayout
                 if (tapToSeek) {
                     final long rawGapTime = gi.startMs();
                     gapView.setOnClickListener(view -> {
-                        if (isShareSelectionMode) {
+                        if (isShareSelectionMode || popupClosedByTouch == lastTouchDownTime) {
                             return;
                         }
                         seekToLyricsTime(rawGapTime, -1);
@@ -2833,7 +2881,7 @@ public final class LyricsPanelView extends FrameLayout
         }
     }
 
-    /** Seeks to the line on a tap, or toggles line selection in Share Selection Mode. */
+    /** Shows the word on a tap, seeks to the line next to the words, or toggles line selection in Share Selection Mode. */
     private void setTapToSeek(LyricsLineView lineView, LyricsLine line, int lineIndex,
                               int mainIndex, boolean isSec, boolean allowSeek) {
         lineView.setOnClickListener(view -> {
@@ -2841,24 +2889,148 @@ public final class LyricsPanelView extends FrameLayout
                 toggleShareLineSelection(mainIndex >= 0 ? mainIndex : lineIndex);
                 return;
             }
-            if (!allowSeek) {
+            final Runnable seek = allowSeek ? () -> seekToLine(line, lineIndex, mainIndex, isSec) : null;
+            if (showTappedWord(lineView, line, seek) || seek == null
+                    || popupClosedByTouch == lineView.lastTouchDownTime) {
                 return;
             }
-            seekToLyricsTime(line.startTimeMs(), mainIndex);
-            if (mainIndex >= 0) {
-                final long tapPos = Math.max(0L, line.startTimeMs());
-                final Set<Integer> tapActiveSet = buildTappedActiveSet(tapPos, mainIndex, lineIndex, isSec);
-                previousPrimaryActiveIndex = primaryActiveIndex;
-                primaryActiveIndex = mainIndex;
-                highlightedIndex = mainIndex;
-                activeIndicesSet.clear();
-                activeIndicesSet.addAll(tapActiveSet);
-                updateWordSync(tapPos);
-                // Scroll before depth-of-field so pending secondary deltas remain uncommitted during target measurement.
-                scrollToActiveLine(mainIndex, false);
-                updateLinesDepthOfField(activeIndicesSet, mainIndex, -1, false);
-            }
+            seek.run();
         });
+    }
+
+    private void seekToLine(LyricsLine line, int lineIndex, int mainIndex, boolean isSec) {
+        seekToLyricsTime(line.startTimeMs(), mainIndex);
+        if (mainIndex >= 0) {
+            final long tapPos = Math.max(0L, line.startTimeMs());
+            final Set<Integer> tapActiveSet = buildTappedActiveSet(tapPos, mainIndex, lineIndex, isSec);
+            previousPrimaryActiveIndex = primaryActiveIndex;
+            primaryActiveIndex = mainIndex;
+            highlightedIndex = mainIndex;
+            activeIndicesSet.clear();
+            activeIndicesSet.addAll(tapActiveSet);
+            updateWordSync(tapPos);
+            // Scroll before depth-of-field so pending secondary deltas remain uncommitted during target measurement.
+            scrollToActiveLine(mainIndex, false);
+            updateLinesDepthOfField(activeIndicesSet, mainIndex, -1, false);
+        }
+    }
+
+    /**
+     * Shows what the word under the last touch means.
+     *
+     * @param seek What the tap does if it turns out to be on no word. Null if it does nothing.
+     * @return Whether the tap was on Japanese, which leaves the rest to this method.
+     */
+    private boolean showTappedWord(LyricsLineView lineView, LyricsLine line, @Nullable Runnable seek) {
+        // A click without a touch, such as from an accessibility service, is on no word.
+        if (!Settings.LYRICS_TAP_WORD.get() || lineView.lastTouchDownTime != lastTouchDownTime
+                || !HangulReadings.isJapanese(lyrics)) {
+            return false;
+        }
+        final LyricsLineView.TouchedText touched = lineView.touchedText();
+        if (touched == null || !ScriptDetector.containsKana(touched.text())
+                && !ScriptDetector.contains(touched.text(), Character.UnicodeScript.HAN)) {
+            return false;
+        }
+        final Lyrics tapped = lyrics;
+        final long touch = lineView.lastTouchDownTime;
+        final int requestId = ++wordRequestId;
+        // The files are opened with the first word, which takes a moment.
+        Utils.runOnBackgroundThread(() -> {
+            LineWord found = null;
+            boolean ready = false;
+            try {
+                final KuromojiTokenizer tokenizer = KuromojiDictStore.tokenizer();
+                if (tokenizer != null) {
+                    ready = true;
+                    found = new SongVocabulary(List.of(touched.text()), List.of(0), tokenizer, StudyData.words())
+                            .wordAt(0, touched.text(), touched.letter());
+                }
+            } catch (RuntimeException ex) {
+                Logger.printException(() -> "Could not look up a word of the lyrics", ex);
+            }
+            final LineWord word = found;
+            final boolean dictionaryReady = ready;
+            Utils.runOnMainThread(() -> {
+                if (requestId != wordRequestId || lyrics != tapped || isShareSelectionMode
+                        || !lineView.isAttachedToWindow() || getVisibility() != VISIBLE) {
+                    return;
+                }
+                final Runnable play = seek == null ? null : () -> {
+                    closeWordPopup(false);
+                    seek.run();
+                };
+                if (word != null) {
+                    openWordPopup(lineView, StudyWordPopup.ofWord(getContext(), word,
+                            LyricsStudyDialog.songName(LyricsManager.getInstance().getCurrentTrack()),
+                            line.text().trim(), play, () -> {
+                                closeWordPopup(true);
+                                LyricsStudyDialog.showWord(getContext(), studyHost(), word, line.text().trim());
+                            }));
+                } else if (!dictionaryReady && !dictionaryOffered) {
+                    dictionaryOffered = true;
+                    openWordPopup(lineView, StudyWordPopup.ofMissingDictionary(getContext(), play, () -> {
+                        closeWordPopup(true);
+                        onStudyClicked();
+                    }));
+                } else if (seek != null && popupClosedByTouch != touch) {
+                    seek.run();
+                }
+            });
+        });
+        return true;
+    }
+
+    private void openWordPopup(LyricsLineView lineView, StudyWordPopup popup) {
+        closeWordPopup(false);
+        handler.removeCallbacks(resumeFollowRunnable);
+        if (lyrics.synced() && !followState.isBrowsing()) {
+            scrollEngine.reset();
+            followState.enterBrowsing();
+            popupHoldsScroll = true;
+        }
+        final int[] panelAt = new int[2];
+        final int[] lineAt = new int[2];
+        getLocationInWindow(panelAt);
+        lineView.getLocationInWindow(lineAt);
+        final boolean hasButtons = buttonRow.getVisibility() == VISIBLE;
+        final PopupPlace.Span free = new PopupPlace.Span(Math.max(Dim.dp8, scrollView.getTop()),
+                hasButtons ? buttonRow.getTop() : getHeight() - Dim.dp8);
+        final View singing = primaryActiveIndex >= 0 && primaryActiveIndex < lineViews.size()
+                ? lineViews.get(primaryActiveIndex) : null;
+        popup.place(getWidth(), Math.round(lineAt[0] - panelAt[0] + lineView.lastTouchX * lineView.getScaleX()),
+                spanOf(lineView, panelAt[1]), singing == null ? null : spanOf(singing, panelAt[1]), free);
+        wordPopup = popup;
+        addView(popup);
+        popup.setAlpha(0f);
+        popup.animate().alpha(1f).setDuration(WORD_POPUP_FADE_MILLISECONDS).start();
+    }
+
+    private static PopupPlace.Span spanOf(View view, int panelTop) {
+        final int[] at = new int[2];
+        view.getLocationInWindow(at);
+        final int top = at[1] - panelTop;
+        return new PopupPlace.Span(top, top + Math.round(view.getHeight() * view.getScaleY()));
+    }
+
+    /**
+     * @param follow Whether to go back to the line being sung. It waits a moment, as the same touch
+     *               can be on another word, which must not move away under the finger.
+     */
+    private void closeWordPopup(boolean follow) {
+        wordRequestId++;
+        final StudyWordPopup popup = wordPopup;
+        if (popup == null) {
+            return;
+        }
+        wordPopup = null;
+        popup.animate().cancel();
+        removeView(popup);
+        if (follow && lyrics != null && lyrics.synced() && !isShareSelectionMode) {
+            handler.removeCallbacks(resumeFollowRunnable);
+            handler.postDelayed(resumeFollowRunnable, popupHoldsScroll
+                    ? WORD_POPUP_RESUME_MILLISECONDS : MANUAL_SCROLL_PAUSE_MILLISECONDS);
+        }
     }
 
     /** Copies the line, or the word pressed, on a long press, or opens the line selection. */
@@ -4937,38 +5109,42 @@ public final class LyricsPanelView extends FrameLayout
 
     private void onStudyClicked() {
         try {
-            LyricsStudyDialog.show(getContext(), new LyricsStudyDialog.Host() {
-                @Override
-                public int currentLineIndex() {
-                    return primaryActiveIndex;
-                }
-
-                @Override
-                public String translationAt(LyricsLine line, int index) {
-                    return LyricsSpanBuilder.translationAt(line, index, translatedLines);
-                }
-
-                @Override
-                public void playLine(LyricsLine line, int index) {
-                    seekToLyricsTime(line.startTimeMs(), index);
-                }
-
-                @Override
-                public void searchWeb(Runnable onUpdated) {
-                    final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
-                    if (track != null) {
-                        final Lyrics searched = lyrics;
-                        WebLyricsDialog.show(getContext(), track.title(), track.artist(), true,
-                                (translation, reading) -> {
-                                    showWebLyrics(searched, translation, reading, true);
-                                    onUpdated.run();
-                                });
-                    }
-                }
-            });
+            LyricsStudyDialog.show(getContext(), studyHost());
         } catch (Exception ex) {
             Logger.printException(() -> "onStudyClicked failure", ex);
         }
+    }
+
+    private LyricsStudyDialog.Host studyHost() {
+        return new LyricsStudyDialog.Host() {
+            @Override
+            public int currentLineIndex() {
+                return primaryActiveIndex;
+            }
+
+            @Override
+            public String translationAt(LyricsLine line, int index) {
+                return LyricsSpanBuilder.translationAt(line, index, translatedLines);
+            }
+
+            @Override
+            public void playLine(LyricsLine line, int index) {
+                seekToLyricsTime(line.startTimeMs(), index);
+            }
+
+            @Override
+            public void searchWeb(Runnable onUpdated) {
+                final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
+                if (track != null) {
+                    final Lyrics searched = lyrics;
+                    WebLyricsDialog.show(getContext(), track.title(), track.artist(), true,
+                            (translation, reading) -> {
+                                showWebLyrics(searched, translation, reading, true);
+                                onUpdated.run();
+                            });
+                }
+            }
+        };
     }
 
     @Override
@@ -5717,6 +5893,7 @@ public final class LyricsPanelView extends FrameLayout
     private void exitBrowsing() {
         scrollEngine.reset();
         followState.exitBrowsing();
+        popupHoldsScroll = false;
         handler.removeCallbacks(resumeFollowRunnable);
         hideJumpToCurrentButton();
     }
@@ -5949,6 +6126,7 @@ public final class LyricsPanelView extends FrameLayout
     }
 
     private void clearLines(boolean preserveReusableCaches) {
+        closeWordPopup(false);
         buildGeneration.incrementAndGet();
         lastBuiltInPlaceSignature = null;
         lastBuiltRightAligned = null;
@@ -6352,7 +6530,7 @@ public final class LyricsPanelView extends FrameLayout
      * @param gapFocusIndex The line after the instrumental break being shown, if any.
      */
     private void updateLinesDepthOfField(Set<Integer> activeSet, int primaryIndex, int gapFocusIndex, boolean instant) {
-        final boolean isAutoScrollEnabled = !followState.isBrowsing() && !isShareSelectionMode;
+        final boolean isAutoScrollEnabled = (!followState.isBrowsing() || popupHoldsScroll) && !isShareSelectionMode;
         final boolean isLrcSynced = (lyrics != null && lyrics.synced());
         final boolean relaxScrollOn = LyricsViewSupport.isRelaxScrollEnabled();
         final boolean blurInactiveOn = Settings.LYRICS_BLUR_INACTIVE.get() && isAutoScrollEnabled && isLrcSynced;

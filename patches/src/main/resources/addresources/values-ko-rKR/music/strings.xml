@@ -905,6 +905,8 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_web_lookup_mobile_summary">한 곡에 0.5MB, 하루에 10MB까지만 사용합니다. 못 찾은 곡은 와이파이에서 이어서 찾습니다</string>
   <string name="morphe_music_lyrics_data_usage_title">데이터 사용량</string>
   <string name="morphe_music_lyrics_data_usage_summary">휴대폰을 켠 뒤 앱 전체(음악 포함): %1$sMB\n가사 자동 찾기 누적: %2$sMB, 그중 모바일 데이터: %3$sMB\n누르면 다시 셉니다</string>
+  <string name="morphe_music_lyrics_tap_word_title">일본어 단어를 눌러 뜻 보기</string>
+  <string name="morphe_music_lyrics_tap_word_summary">일본어 가사의 단어를 누르면 바로 옆에 발음과 뜻이 나타납니다. 노래의 해당 부분으로 이동하려면 \'재생\'을 누르거나 단어가 없는 곳을 누르세요</string>
   <string name="morphe_music_lyrics_show_study_button_title">일본어 공부 버튼 표시하기</string>
   <string name="morphe_music_lyrics_show_study_button_summary">가사의 발음, 단어 뜻, 한자를 보고 복습과 단어장까지 할 수 있는 화면을 엽니다</string>
   <string name="morphe_music_lyrics_search_translation">웹에서 번역 찾기</string>
@@ -949,6 +951,9 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_study_no_translation">이 줄을 번역하지 못했습니다</string>
   <string name="morphe_music_lyrics_study_speak">읽어주기</string>
   <string name="morphe_music_lyrics_study_play_line">이 줄부터 재생</string>
+  <string name="morphe_music_lyrics_study_popup_play">재생</string>
+  <string name="morphe_music_lyrics_study_popup_more">더보기</string>
+  <string name="morphe_music_lyrics_study_find_web">번역 찾기</string>
   <string name="morphe_music_lyrics_study_speak_word">듣기</string>
   <string name="morphe_music_lyrics_study_save">저장</string>
   <string name="morphe_music_lyrics_study_saved">저장됨</string>

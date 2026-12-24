@@ -174,6 +174,17 @@ public final class LyricsTextUtils {
         return false;
     }
 
+    /** How many letters that are not spaces come before the offset. */
+    static int lettersBefore(String text, int offset) {
+        int letters = 0;
+        for (int i = 0; i < Math.min(offset, text.length()); i++) {
+            if (!Character.isWhitespace(text.charAt(i))) {
+                letters++;
+            }
+        }
+        return letters;
+    }
+
     static int indexOfIgnoreCase(String haystack, String needle, int fromIndex) {
         final int max = haystack.length() - needle.length();
         final int nLen = needle.length();

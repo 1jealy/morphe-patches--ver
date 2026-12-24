@@ -362,7 +362,7 @@ def build_kanji(sources, output, meanings):
         more = [name for name in names.get(kanji, []) if name.replace(" ", "") != reviewed.replace(" ", "")]
         if reviewed:
             # The second source only adds readings that the reviewed name does not have.
-            sounds = {reviewed.split()[-1]}
+            sounds = {name.split()[-1] for name in reviewed.split(" / ")}
             named = [reviewed] + [name for name in more if name.split()[-1] not in sounds]
         else:
             named = more

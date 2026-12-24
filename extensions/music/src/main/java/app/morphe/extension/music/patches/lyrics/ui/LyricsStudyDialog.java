@@ -42,6 +42,7 @@ import app.morphe.extension.music.patches.lyrics.study.JapaneseDictionary;
 import app.morphe.extension.music.patches.lyrics.study.JapaneseSpeaker;
 import app.morphe.extension.music.patches.lyrics.study.KanjiDictionary;
 import app.morphe.extension.music.patches.lyrics.study.SongVocabulary;
+import app.morphe.extension.music.patches.lyrics.study.SongVocabulary.LineWord;
 import app.morphe.extension.music.patches.lyrics.study.StudyData;
 import app.morphe.extension.music.patches.lyrics.study.VocabularyStore;
 import app.morphe.extension.shared.Logger;
@@ -135,6 +136,32 @@ final class LyricsStudyDialog {
         new LyricsStudyDialog(context, host, manager.getCurrentLyrics(), manager.getCurrentTrack()).open();
     }
 
+    /** Opens everything there is about a word of the lyrics, on top of the line it was tapped in. */
+    static void showWord(Context context, Host host, LineWord word, String line) {
+        final LyricsManager manager = LyricsManager.getInstance();
+        final LyricsStudyDialog study =
+                new LyricsStudyDialog(context, host, manager.getCurrentLyrics(), manager.getCurrentTrack());
+        study.goToLine(line);
+        study.open();
+        study.open(new StudyWordPage(study, word, null));
+    }
+
+    static String songName(@Nullable TrackInfo track) {
+        return track == null ? "" : track.title() + " - " + track.artist();
+    }
+
+    /** The lyrics on screen can be split into more lines than these, so the line is found by its text. */
+    private void goToLine(String text) {
+        for (int i = 0; i < lineNumbers.size(); i++) {
+            // A chorus is in the lyrics more than once, so the one being sung goes first.
+            final int candidate = (at + i) % lineNumbers.size();
+            if (lyrics.lines().get(lineNumbers.get(candidate)).text().contains(text)) {
+                at = candidate;
+                return;
+            }
+        }
+    }
+
     private LyricsStudyDialog(Context context, Host host, @Nullable Lyrics lyrics, @Nullable TrackInfo track) {
         this.context = context;
         this.host = host;
@@ -217,7 +244,7 @@ final class LyricsStudyDialog {
         lyrics = nextLyrics;
         track = nextTrack;
         trackKey = nextTrack == null ? "" : nextTrack.cacheKey();
-        song = nextTrack == null ? "" : nextTrack.title() + " - " + nextTrack.artist();
+        song = songName(nextTrack);
         lineNumbers.clear();
         at = 0;
         vocabulary = null;
@@ -478,10 +505,9 @@ final class LyricsStudyDialog {
             CustomDialog.setButtonColors(entry.getValue(), entry.getKey() == tab);
         }
         content.removeAllViews();
-        actions.removeAllViews();
         page.fill(content);
-        page.fillActions(actions);
-        actions.setVisibility(actions.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        // A page can refresh its buttons while it is filled, so they are always added from scratch.
+        refreshActions();
         final int scrollY = page.scrollY;
         scroll.scrollTo(0, scrollY);
         // The new content has no height before it is laid out.

@@ -116,6 +116,38 @@ public final class SongVocabulary {
         return found == null ? List.of() : found;
     }
 
+    /**
+     * The word of a line that a letter belongs to. Null if it belongs to none, such as punctuation.
+     *
+     * @param letter Counted without spaces, as the lyrics can be shown with other spaces.
+     */
+    @Nullable
+    public LineWord wordAt(int number, String text, int letter) {
+        return wordAt(ofLine(number), text, letter);
+    }
+
+    @Nullable
+    static LineWord wordAt(List<LineWord> words, String text, int letter) {
+        final String letters = text.replaceAll("\\s", "");
+        int end = 0;
+        for (LineWord word : words) {
+            // An expression is made of words that are in the line as well.
+            if (word.expression()) {
+                continue;
+            }
+            final String surface = word.word().surface().replaceAll("\\s", "");
+            final int start = letters.indexOf(surface, end);
+            if (start < 0 || surface.isEmpty()) {
+                continue;
+            }
+            end = start + surface.length();
+            if (letter < end) {
+                return letter >= start ? word : null;
+            }
+        }
+        return null;
+    }
+
     /** In the order they are first sung. */
     public List<SongWord> words() {
         return words;

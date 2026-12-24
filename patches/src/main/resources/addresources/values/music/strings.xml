@@ -976,6 +976,8 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_web_lookup_mobile_summary">Uses at most 0.5 MB for a song and 10 MB for a day. The rest is looked for on Wi-Fi</string>
     <string name="morphe_music_lyrics_data_usage_title">Data usage</string>
     <string name="morphe_music_lyrics_data_usage_summary">Whole app since the phone was started, music included: %1$s MB\nAutomatic lyrics lookup in total: %2$s MB, of it on mobile data: %3$s MB\nTap to count again</string>
+    <string name="morphe_music_lyrics_tap_word_title">Tap Japanese words for their meaning</string>
+    <string name="morphe_music_lyrics_tap_word_summary">Tap a word of Japanese lyrics to see its reading and Korean meaning next to it. Tap next to the words, or Play, to jump to that part of the song</string>
     <string name="morphe_music_lyrics_show_study_button_title">Show Study button</string>
     <string name="morphe_music_lyrics_show_study_button_summary">Opens a screen with the readings, meanings and kanji of the lyrics, reviews and your vocabulary</string>
     <string name="morphe_music_lyrics_search_translation">Search for a translation</string>
@@ -1020,6 +1022,9 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_study_no_translation">Could not translate this line</string>
     <string name="morphe_music_lyrics_study_speak">Read aloud</string>
     <string name="morphe_music_lyrics_study_play_line">Play from this line</string>
+    <string name="morphe_music_lyrics_study_popup_play">Play</string>
+    <string name="morphe_music_lyrics_study_popup_more">More</string>
+    <string name="morphe_music_lyrics_study_find_web">Find online</string>
     <string name="morphe_music_lyrics_study_speak_word">Listen</string>
     <string name="morphe_music_lyrics_study_save">Save</string>
     <string name="morphe_music_lyrics_study_saved">Saved</string>

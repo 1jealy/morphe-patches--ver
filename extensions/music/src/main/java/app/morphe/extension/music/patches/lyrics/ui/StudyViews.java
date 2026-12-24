@@ -10,6 +10,7 @@
 package app.morphe.extension.music.patches.lyrics.ui;
 
 import android.content.Context;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -27,6 +28,9 @@ final class StudyViews {
     private static final int BUTTON_HEIGHT_DP = 44;
 
     private final Context context;
+
+    private static final int MIN_LABEL_SP = 9;
+    private static final int MAX_LABEL_SP = 14;
 
     StudyViews(Context context) {
         this.context = context;
@@ -68,6 +72,11 @@ final class StudyViews {
     /** Buttons in a row share its width. */
     Button addAction(LinearLayout row, String label, boolean accent, Runnable action) {
         final Button button = pill(label, accent, action);
+        button.setPaddingRelative(Dim.dp8, 0, Dim.dp8, 0);
+        // A long label gets smaller letters rather than a second line, which does not fit the button.
+        button.setMaxLines(1);
+        button.setAutoSizeTextTypeUniformWithConfiguration(
+                MIN_LABEL_SP, MAX_LABEL_SP, 1, TypedValue.COMPLEX_UNIT_SP);
         final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, Dim.dp(BUTTON_HEIGHT_DP), 1);
         if (row.getChildCount() > 0) {
             params.setMarginStart(Dim.dp8);

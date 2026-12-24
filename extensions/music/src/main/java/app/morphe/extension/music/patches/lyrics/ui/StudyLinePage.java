@@ -179,7 +179,7 @@ final class StudyLinePage extends LyricsStudyDialog.Page {
     @Override
     void fillActions(LinearLayout actions) {
         dialog.views.addAction(actions, str("morphe_music_lyrics_study_previous"), false, () -> move(-1));
-        dialog.views.addAction(actions, str("morphe_music_lyrics_web_title"), false, dialog::searchWeb);
+        dialog.views.addAction(actions, str("morphe_music_lyrics_study_find_web"), false, dialog::searchWeb);
         dialog.views.addAction(actions, str("morphe_music_lyrics_study_next"), true, () -> move(1));
     }
 
