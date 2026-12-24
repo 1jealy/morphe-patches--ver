@@ -141,17 +141,34 @@ final class StudyViews {
     }
 
     /** How much of something is done, from 0 to 1. */
-    void addProgress(LinearLayout to, float share) {
+    LinearLayout addProgress(LinearLayout to, float share) {
         final LinearLayout bar = row();
         bar.setBackground(CustomDialog.createRoundedBackground(4, ThemeUtils.getDialogFaintColor()));
         bar.setClipToOutline(true);
         final View done = new View(context);
         done.setBackgroundColor(ThemeUtils.getOkButtonBackgroundColor());
-        bar.addView(done, new LinearLayout.LayoutParams(0, Dim.dp8, share));
-        bar.addView(new View(context), new LinearLayout.LayoutParams(0, Dim.dp8, 1 - share));
+        bar.addView(done, new LinearLayout.LayoutParams(0, Dim.dp8, clampShare(share)));
+        bar.addView(new View(context), new LinearLayout.LayoutParams(0, Dim.dp8, 1 - clampShare(share)));
         final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, Dim.dp8);
         params.setMargins(0, Dim.dp8, 0, Dim.dp8);
         to.addView(bar, params);
+        return bar;
+    }
+
+    static void updateProgress(LinearLayout bar, float share) {
+        if (bar.getChildCount() < 2) {
+            return;
+        }
+        final float clamped = clampShare(share);
+        final LinearLayout.LayoutParams doneParams = (LinearLayout.LayoutParams) bar.getChildAt(0).getLayoutParams();
+        final LinearLayout.LayoutParams restParams = (LinearLayout.LayoutParams) bar.getChildAt(1).getLayoutParams();
+        doneParams.weight = clamped;
+        restParams.weight = 1 - clamped;
+        bar.requestLayout();
+    }
+
+    private static float clampShare(float share) {
+        return Math.max(0f, Math.min(1f, share));
     }
 }

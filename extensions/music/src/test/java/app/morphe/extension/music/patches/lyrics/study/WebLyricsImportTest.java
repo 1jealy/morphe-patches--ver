@@ -294,7 +294,8 @@ public class WebLyricsImportTest {
         WebLyricsStore.delete(track);
         assertNull(WebLyricsStore.translations(track, LINES, "ko"));
         final Match match = match("窓の外は白い雪\n창밖은 하얀 눈\n隣の犬が吠えている\n옆집 개가 짖고 있어", false);
-        assertTrue(WebLyricsStore.save(track, LINES, match, "ko", "https://example.com"));
+        assertTrue(WebLyricsStore.save(track, LINES, match, "ko", "https://haneum.site/songs/1"));
+        assertEquals("haneum.site", WebLyricsStore.sourceHost(track));
 
         // Another provider's version of the lyrics, with other lines and spacing.
         final List<String> other = List.of("隣の犬が、吠えている", "知らない行", "窓の外は 白い雪");
@@ -308,5 +309,37 @@ public class WebLyricsImportTest {
 
         WebLyricsStore.delete(track);
         assertFalse(WebLyricsStore.exists(track));
+        assertNull(WebLyricsStore.sourceHost(track));
+    }
+
+    @Test
+    public void clipboardSourceHostIsPreserved() {
+        final TrackInfo track = new TrackInfo("Clipboard Song", "Nobody", "", 0);
+        WebLyricsStore.delete(track);
+        final Match match = match("窓の外は白い雪\n창밖은 하얀 눈", false);
+        assertTrue(WebLyricsStore.save(track, LINES, match, "ko", "clipboard"));
+        assertEquals("clipboard", WebLyricsStore.sourceHost(track));
+        WebLyricsStore.delete(track);
+    }
+
+    @Test
+    public void rollingPhoneticSimilarityMatchesMatrixAlignment() {
+        final String a = HangulPhonetics.prepare("나가구츠오 하이테 데카케요오");
+        final String b = HangulPhonetics.prepare("나가구쯔오 하이떼 데카케요");
+        final double[][] costs = HangulPhonetics.align(a, b);
+        final double expected = 1 - costs[a.length()][b.length()] / Math.max(a.length(), b.length());
+        assertEquals(expected, HangulPhonetics.similarityPrepared(a, b), 1e-9);
+        assertEquals(expected, HangulPhonetics.similarity("나가구츠오 하이테 데카케요오", "나가구쯔오 하이떼 데카케요"), 1e-9);
+        assertEquals(0.0, HangulPhonetics.similarityPrepared("", b), 1e-9);
+    }
+
+    @Test
+    public void sortedBigramTextSimilarityMatchesExpectedScores() {
+        assertEquals(1.0, WebLyricsMatcher.textSimilarity("abcde", "abcde"), 1e-9);
+        assertEquals(0.9, WebLyricsMatcher.textSimilarity("abcdef", "bcde"), 1e-9);
+        assertEquals(0.0, WebLyricsMatcher.textSimilarity("ab", "abcdef"), 1e-9);
+        assertEquals(2.0 / 3.0, WebLyricsMatcher.textSimilarity("abcd", "bcde"), 1e-9);
+        assertEquals(1.0, WebLyricsMatcher.textSimilarity("a", "a"), 1e-9);
+        assertEquals(0.0, WebLyricsMatcher.textSimilarity("a", "b"), 1e-9);
     }
 }

@@ -50,6 +50,12 @@ final class HangulReadingEngine {
 
     static final String HANEUM = "haneum.site";
     static final String NAMUWIKI = "namu.wiki";
+    static final String NAVER_SEARCH = "m.search.naver.com";
+    static final String NAVER_BLOG = "m.blog.naver.com";
+    static final String DESKTOP_NAVER_BLOG = "blog.naver.com";
+    static final String TISTORY_SUFFIX = ".tistory.com";
+    private static final String NAVER_GROUP = "naver.com";
+    private static final String TISTORY_GROUP = "tistory.com";
 
     private static final int MAX_PAGES = 16;
     /** Pages to look at after one that fits but lacks readings or translations of some lines. */
@@ -478,15 +484,38 @@ final class HangulReadingEngine {
     static boolean isAllowed(String url) {
         try {
             final URI uri = URI.create(url);
-            return "https".equals(uri.getScheme()) && uri.getUserInfo() == null && uri.getPort() == -1
-                    && (NAMUWIKI.equals(uri.getHost()) || HANEUM.equals(uri.getHost()));
+            final String host = uri.getHost();
+            if (!"https".equals(uri.getScheme()) || uri.getUserInfo() != null || uri.getPort() != -1
+                    || host == null) {
+                return false;
+            }
+            return NAMUWIKI.equals(host) || HANEUM.equals(host)
+                    || NAVER_SEARCH.equals(host) || NAVER_BLOG.equals(host) || DESKTOP_NAVER_BLOG.equals(host)
+                    || (host.endsWith(TISTORY_SUFFIX) && host.length() > TISTORY_SUFFIX.length());
         } catch (IllegalArgumentException ex) {
             return false;
         }
     }
 
     static String host(String url) {
-        return url.startsWith("https://" + HANEUM + "/") ? HANEUM : NAMUWIKI;
+        try {
+            final String host = URI.create(url).getHost();
+            if (host == null) {
+                return NAMUWIKI;
+            }
+            if (HANEUM.equals(host)) {
+                return HANEUM;
+            }
+            if (host.equals(NAVER_SEARCH) || host.equals(NAVER_BLOG) || host.equals(DESKTOP_NAVER_BLOG)) {
+                return NAVER_GROUP;
+            }
+            if (host.endsWith(TISTORY_SUFFIX)) {
+                return TISTORY_GROUP;
+            }
+            return NAMUWIKI;
+        } catch (IllegalArgumentException ex) {
+            return NAMUWIKI;
+        }
     }
 
     /**
@@ -540,6 +569,13 @@ final class HangulReadingEngine {
         if (line != null) {
             steps.add(new Step(search(line, "content"), Kind.WIKI_SEARCH));
         }
+        // Last resort: discover Tistory and mobile Naver blog lyric posts via Naver mobile search.
+        steps.add(new Step("https://" + NAVER_SEARCH + "/search.naver?query="
+                + encode((titles.get(0) + " " + singer + " 가사 발음 해석").trim()), Kind.NAVER_RESULTS));
+        if (line != null) {
+            steps.add(new Step("https://" + NAVER_SEARCH + "/search.naver?query="
+                    + encode(line + " 가사 해석"), Kind.NAVER_RESULTS));
+        }
 
         final Set<String> visited = new HashSet<>();
         IOException failure = null;
@@ -573,6 +609,12 @@ final class HangulReadingEngine {
                         .forEach(link -> pages.add("https://" + HANEUM + link));
                 case WIKI_SEARCH -> pages.addAll(articlesFound(page.links(), names));
                 case ARTIST -> pages.addAll(articlesSoundingLike(titles.get(0), page.links()));
+                case NAVER_RESULTS -> page.links().stream()
+                        .filter(link -> link.startsWith("https://")
+                                && !link.startsWith("https://" + NAVER_SEARCH + "/")
+                                && isAllowed(link))
+                        .limit(4)
+                        .forEach(pages::add);
                 case PAGE -> {
                     final Match match = match(originals, sounds, page);
                     if (match.fits(minimumPercent)) {
@@ -611,7 +653,7 @@ final class HangulReadingEngine {
     }
 
     private enum Kind {
-        PAGE, HANEUM_SEARCH, WIKI_SEARCH, ARTIST
+        PAGE, HANEUM_SEARCH, WIKI_SEARCH, ARTIST, NAVER_RESULTS
     }
 
     private record Step(String url, Kind kind) {

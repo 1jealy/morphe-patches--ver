@@ -136,6 +136,11 @@ record LyricsPageText(List<String> lines, List<String> links, String title) {
                 final String href = HtmlEntities.decode(attribute(HREF, attributes)).split("#", 2)[0];
                 if (href.startsWith("/w/") || href.startsWith("/songs/")) {
                     links.add(href);
+                } else {
+                    final String external = externalPostLink(href);
+                    if (!external.isEmpty()) {
+                        links.add(external);
+                    }
                 }
             }
             final Matcher click = CLICK.matcher(attributes);
@@ -188,6 +193,71 @@ record LyricsPageText(List<String> lines, List<String> links, String title) {
     static String clean(String text) {
         return FOOTNOTE_MARK.matcher(text.replace("\u200b", "").replace('\u00A0', ' ')).replaceAll("")
                 .replaceAll("\\s+", " ").trim();
+    }
+
+    private static final Pattern NAVER_BLOG_PATH = Pattern.compile("^/([A-Za-z0-9_-]+)/(\\d+)(?:[/?].*)?$");
+    private static final Pattern TISTORY_POST_PATH = Pattern.compile("^/(?:m/)?(\\d+|entry/.+)$");
+    private static final Set<String> TISTORY_SKIP_PREFIXES = Set.of(
+            "/tag", "/category", "/guestbook", "/admin", "/rss", "/feed", "/manage", "/search", "/notice", "/pages");
+
+    /**
+     * Normalizes Naver blog and Tistory post links found on search result pages so they can be
+     * fetched as plain HTML without desktop frames.
+     */
+    static String externalPostLink(String href) {
+        if (!href.startsWith("https://") && !href.startsWith("http://")) {
+            return "";
+        }
+        final java.net.URI uri;
+        try {
+            uri = java.net.URI.create(href);
+        } catch (IllegalArgumentException ex) {
+            return "";
+        }
+        final String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+        final String path = uri.getRawPath() == null ? "" : uri.getRawPath();
+        if (HangulReadingEngine.DESKTOP_NAVER_BLOG.equals(host)
+                || HangulReadingEngine.NAVER_BLOG.equals(host)) {
+            final Matcher direct = NAVER_BLOG_PATH.matcher(path);
+            if (direct.matches()) {
+                return "https://" + HangulReadingEngine.NAVER_BLOG + "/" + direct.group(1) + "/" + direct.group(2);
+            }
+            if (path.endsWith("/PostView.naver") || path.endsWith("/PostView.nhn")) {
+                final String blogId = queryParam(uri.getRawQuery(), "blogId");
+                final String logNo = queryParam(uri.getRawQuery(), "logNo");
+                if (blogId.matches("[A-Za-z0-9_-]+") && logNo.matches("\\d+")) {
+                    return "https://" + HangulReadingEngine.NAVER_BLOG + "/" + blogId + "/" + logNo;
+                }
+            }
+            return "";
+        }
+        if (host.endsWith(HangulReadingEngine.TISTORY_SUFFIX)
+                && host.length() > HangulReadingEngine.TISTORY_SUFFIX.length()) {
+            final String lower = path.toLowerCase(Locale.ROOT);
+            for (String skip : TISTORY_SKIP_PREFIXES) {
+                if (lower.equals(skip) || lower.startsWith(skip + "/")) {
+                    return "";
+                }
+            }
+            if (TISTORY_POST_PATH.matcher(path).matches()) {
+                final String normalizedPath = path.startsWith("/m/") ? path.substring(2) : path;
+                return "https://" + host + normalizedPath;
+            }
+        }
+        return "";
+    }
+
+    private static String queryParam(String query, String name) {
+        if (query == null || query.isEmpty()) {
+            return "";
+        }
+        for (String pair : query.split("&")) {
+            final int eq = pair.indexOf('=');
+            if (eq > 0 && pair.substring(0, eq).equals(name)) {
+                return pair.substring(eq + 1);
+            }
+        }
+        return "";
     }
 
     private static boolean isFootnote(String href) {

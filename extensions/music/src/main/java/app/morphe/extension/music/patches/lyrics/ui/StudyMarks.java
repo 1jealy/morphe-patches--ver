@@ -47,6 +47,11 @@ final class StudyMarks {
      */
     static void addWord(LyricsStudyDialog dialog, LinearLayout list, LineWord word, @Nullable SongWord inSong,
                         String line, String after) {
+        addWord(dialog, list, word, inSong, line, after, null);
+    }
+
+    static void addWord(LyricsStudyDialog dialog, LinearLayout list, LineWord word, @Nullable SongWord inSong,
+                        String line, String after, @Nullable Runnable onChanged) {
         final StringBuilder first = new StringBuilder(word.word().surface());
         if (!word.word().reading().isEmpty() && !word.word().reading().equals(word.word().surface())) {
             first.append("  ").append(word.word().reading());
@@ -65,18 +70,41 @@ final class StudyMarks {
         if (word.grammar()) {
             return;
         }
+        final LinearLayout buttons = dialog.views.row();
+        row.addView(buttons);
+        renderWordActions(dialog, buttons, word, line, onChanged);
+    }
+
+    private static void renderWordActions(LyricsStudyDialog dialog, LinearLayout buttons, LineWord word,
+                                          String line, @Nullable Runnable onChanged) {
+        buttons.removeAllViews();
         final State state = KnownWords.stateOf(word.key(), word.level());
-        dialog.views.addEntryAction(row, str(state == State.KNOWN ? "morphe_music_lyrics_study_known"
-                        : "morphe_music_lyrics_study_mark_known"), state == State.KNOWN,
-                () -> toggleKnown(dialog, word, state, line));
+        dialog.views.addEntryAction(buttons, str(state == State.KNOWN ? "morphe_music_lyrics_study_known"
+                        : "morphe_music_lyrics_study_mark_known"), state == State.KNOWN, () -> {
+            applyToggleKnown(dialog, word, state, line);
+            renderWordActions(dialog, buttons, word, line, onChanged);
+            if (onChanged != null) {
+                onChanged.run();
+            }
+        });
         if (state != State.KNOWN) {
-            dialog.views.addEntryAction(row, str(state == State.LEARNING ? "morphe_music_lyrics_study_saved"
-                            : "morphe_music_lyrics_study_save"), state == State.LEARNING,
-                    () -> toggleSaved(dialog, word, line));
+            dialog.views.addEntryAction(buttons, str(state == State.LEARNING ? "morphe_music_lyrics_study_saved"
+                            : "morphe_music_lyrics_study_save"), state == State.LEARNING, () -> {
+                applyToggleSaved(dialog, word, line);
+                renderWordActions(dialog, buttons, word, line, onChanged);
+                if (onChanged != null) {
+                    onChanged.run();
+                }
+            });
         }
     }
 
     static void toggleKnown(LyricsStudyDialog dialog, LineWord word, State state, String line) {
+        applyToggleKnown(dialog, word, state, line);
+        dialog.refresh();
+    }
+
+    private static void applyToggleKnown(LyricsStudyDialog dialog, LineWord word, State state, String line) {
         if (state != State.KNOWN) {
             KnownWords.add(word.key());
         } else {
@@ -86,16 +114,19 @@ final class StudyMarks {
                 save(dialog, word, line);
             }
         }
-        dialog.refresh();
     }
 
     static void toggleSaved(LyricsStudyDialog dialog, LineWord word, String line) {
+        applyToggleSaved(dialog, word, line);
+        dialog.refresh();
+    }
+
+    private static void applyToggleSaved(LyricsStudyDialog dialog, LineWord word, String line) {
         if (VocabularyStore.contains(word.key())) {
             VocabularyStore.remove(word.key());
         } else {
             save(dialog, word, line);
         }
-        dialog.refresh();
     }
 
     private static void save(LyricsStudyDialog dialog, LineWord word, String line) {
@@ -115,13 +146,17 @@ final class StudyMarks {
     }
 
     static void toggleSaved(LyricsStudyDialog dialog, Kanji kanji, String line) {
+        applyToggleKanji(dialog, kanji, line);
+        dialog.refresh();
+    }
+
+    static void applyToggleKanji(LyricsStudyDialog dialog, Kanji kanji, String line) {
         if (isSaved(kanji)) {
             VocabularyStore.remove(Kind.KANJI, kanji.character());
         } else if (!VocabularyStore.add(new SavedWord(Kind.KANJI, kanji.character(), kanji.character(),
                 readings(kanji), kanji.meaning(), dialog.song, line, 0, 0, 0))) {
             Utils.showToastShort(str("morphe_music_lyrics_vocabulary_full"));
         }
-        dialog.refresh();
     }
 
     /** The first readings of each kind, which are the ones to learn. */
@@ -135,9 +170,34 @@ final class StudyMarks {
         return String.join(", ", readings);
     }
 
-    /** Kana with the Hangul that sounds like it. */
+    /** Kana with the Hangul that sounds like it, keeping kun'yomi okurigana brackets visible. */
     static String withHangul(String kana) {
-        return kana.isEmpty() ? "" : kana + "  " + HangulPronunciation.fromKana(kana.replaceAll("[^ぁ-ゖァ-ヶー]", ""));
+        if (kana.isEmpty()) {
+            return "";
+        }
+        return kana + "  " + hangulWithOkurigana(kana);
+    }
+
+    static String hangulWithOkurigana(String kana) {
+        final int open = kana.indexOf('[');
+        final int close = open >= 0 ? kana.indexOf(']', open + 1) : -1;
+        if (open >= 0 && close > open) {
+            return hangulPart(kana.substring(0, open)) + "(" + hangulPart(kana.substring(open + 1, close)) + ")"
+                    + hangulPart(kana.substring(close + 1));
+        }
+        final int parenOpen = kana.indexOf('(');
+        final int parenClose = parenOpen >= 0 ? kana.indexOf(')', parenOpen + 1) : -1;
+        if (parenOpen >= 0 && parenClose > parenOpen) {
+            return hangulPart(kana.substring(0, parenOpen))
+                    + "(" + hangulPart(kana.substring(parenOpen + 1, parenClose)) + ")"
+                    + hangulPart(kana.substring(parenClose + 1));
+        }
+        return hangulPart(kana);
+    }
+
+    private static String hangulPart(String text) {
+        final String onlyKana = text.replaceAll("[^ぁ-ゖァ-ヶー]", "");
+        return onlyKana.isEmpty() ? "" : HangulPronunciation.fromKana(onlyKana);
     }
 
     static String typeName(WordType type) {

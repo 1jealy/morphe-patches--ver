@@ -231,6 +231,8 @@ public class Settings extends SharedYouTubeSettings {
     public static final StringSetting LYRICS_KNOWN_WORDS = new StringSetting("morphe_music_lyrics_known_words", "");
     /** JLPT level up to which every word counts as known, from 5 to 1. 0 for none. */
     public static final StringSetting LYRICS_STUDY_LEVEL = new StringSetting("morphe_music_lyrics_study_level", "0");
+    /** Speaks the Japanese word automatically when its answer is revealed during review. */
+    public static final BooleanSetting LYRICS_STUDY_REVIEW_AUTO_SPEAK = new BooleanSetting("morphe_music_lyrics_study_review_auto_speak", FALSE);
     public static final StringSetting LYRICS_RUBY_LANGUAGE = new StringSetting("morphe_music_lyrics_ruby_language", "DEFAULT", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
     public static final StringSetting LYRICS_AI_RUBY_PROMPT = new StringSetting("morphe_music_lyrics_ai_ruby_prompt", OpenAIClient.RUBY_PROMPT, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
 

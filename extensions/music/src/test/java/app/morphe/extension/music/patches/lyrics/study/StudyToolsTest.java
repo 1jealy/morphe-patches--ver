@@ -85,4 +85,46 @@ public class StudyToolsTest {
         assertTrue(LyricsWebSearch.isKorean("ko-KR"));
         assertFalse(LyricsWebSearch.isKorean("kok"));
     }
+
+    @Test
+    public void fullListGraduatesLearnedWordsFirst() {
+        Settings.LYRICS_KNOWN_WORDS.save("");
+        final StringBuilder json = new StringBuilder("[");
+        for (int i = 0; i < VocabularyStore.MAX_WORDS; i++) {
+            final int step = i == VocabularyStore.MAX_WORDS - 1 ? ReviewSchedule.LEARNED_STEP : 0;
+            json.append(i == 0 ? "" : ",").append("{\"w\":\"w").append(i).append("\",\"n\":").append(step)
+                    .append(",\"d\":20000,\"x\":0}");
+        }
+        Settings.LYRICS_VOCABULARY.save(json.append(']').toString());
+        assertTrue(VocabularyStore.add(new SavedWord("新", "しん", "새롭다", "Song")));
+        assertEquals(VocabularyStore.MAX_WORDS, VocabularyStore.words().size());
+        assertTrue(VocabularyStore.contains("新"));
+        assertFalse(VocabularyStore.contains("w" + (VocabularyStore.MAX_WORDS - 1)));
+        assertEquals(KnownWords.State.KNOWN, KnownWords.stateOf("w" + (VocabularyStore.MAX_WORDS - 1), 0));
+    }
+
+    @Test
+    public void graduateLearnedClearsOnlyLearnedEntriesAndPromotesWords() {
+        Settings.LYRICS_KNOWN_WORDS.save("");
+        final SavedWord learned = new SavedWord(VocabularyStore.Kind.WORD, "夢", "夢", "ゆめ", "꿈", "S", "L",
+                ReviewSchedule.LEARNED_STEP, 20000, 0);
+        final SavedWord active = new SavedWord(VocabularyStore.Kind.WORD, "空", "空", "そら", "하늘", "S", "L",
+                1, 20000, 0);
+        final SavedWord learnedKanji = new SavedWord(VocabularyStore.Kind.KANJI, "花", "花", "カ", "꽃 화", "S", "L",
+                ReviewSchedule.LEARNED_STEP, 20000, 0);
+        VocabularyStore.addAll(java.util.List.of(learned, active, learnedKanji));
+        assertEquals(2, VocabularyStore.graduateLearned());
+        assertFalse(VocabularyStore.contains("夢"));
+        assertEquals(null, VocabularyStore.find(VocabularyStore.Kind.KANJI, "花"));
+        assertTrue(VocabularyStore.contains("空"));
+        assertEquals(KnownWords.State.KNOWN, KnownWords.stateOf("夢", 0));
+    }
+
+    @Test
+    public void detailedCopyIncludesLineAndSong() {
+        final SavedWord word = new SavedWord(VocabularyStore.Kind.WORD, "夢", "夢", "ゆめ", "꿈",
+                "Song A", "夢\tを見る", 0, 0, 0);
+        assertEquals("夢\tゆめ\t꿈\t夢 を見る\tSong A\n",
+                VocabularyStore.toDetailedTabSeparated(java.util.List.of(word)));
+    }
 }

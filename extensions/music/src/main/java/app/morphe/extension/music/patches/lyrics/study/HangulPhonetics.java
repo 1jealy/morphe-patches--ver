@@ -91,15 +91,46 @@ final class HangulPhonetics {
         return c == '쓰' || c == '쯔' ? '츠' : c;
     }
 
+    /** Normalized syllable string used for repeated phonetic comparisons. */
+    static String prepare(String text) {
+        return syllables(writeHeldVowels(text));
+    }
+
     /** From 0 for unrelated lines to 1 for two spellings of one line. */
     static double similarity(String a, String b) {
-        final String first = syllables(writeHeldVowels(a));
-        final String second = syllables(writeHeldVowels(b));
+        return similarityPrepared(prepare(a), prepare(b));
+    }
+
+    /**
+     * Same score as {@link #similarity(String, String)} for strings already passed through
+     * {@link #prepare(String)}, using two rolling rows instead of a full matrix.
+     */
+    static double similarityPrepared(String first, String second) {
         if (first.isEmpty() || second.isEmpty()) {
             return 0;
         }
-        final double[][] costs = align(first, second);
-        return 1 - costs[first.length()][second.length()] / Math.max(first.length(), second.length());
+        final int n = first.length();
+        final int m = second.length();
+        double[] prev = new double[m + 1];
+        double[] curr = new double[m + 1];
+        for (int j = 1; j <= m; j++) {
+            prev[j] = prev[j - 1] + gapCost(second, j - 1);
+        }
+        for (int i = 1; i <= n; i++) {
+            final double firstGap = gapCost(first, i - 1);
+            final char firstChar = first.charAt(i - 1);
+            curr[0] = prev[0] + firstGap;
+            for (int j = 1; j <= m; j++) {
+                final double replace = prev[j - 1] + cost(firstChar, second.charAt(j - 1));
+                final double delete = prev[j] + firstGap;
+                final double insert = curr[j - 1] + gapCost(second, j - 1);
+                curr[j] = Math.min(replace, Math.min(delete, insert));
+            }
+            final double[] swap = prev;
+            prev = curr;
+            curr = swap;
+        }
+        return 1 - prev[m] / Math.max(n, m);
     }
 
     /** Edit costs of every pair of prefixes. */

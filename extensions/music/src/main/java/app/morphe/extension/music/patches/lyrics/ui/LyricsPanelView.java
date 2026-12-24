@@ -4954,10 +4954,15 @@ public final class LyricsPanelView extends FrameLayout
                 }
 
                 @Override
-                public void searchWeb() {
+                public void searchWeb(Runnable onUpdated) {
                     final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
                     if (track != null) {
-                        onWebSearch(track.title(), track.artist(), true);
+                        final Lyrics searched = lyrics;
+                        WebLyricsDialog.show(getContext(), track.title(), track.artist(), true,
+                                (translation, reading) -> {
+                                    showWebLyrics(searched, translation, reading, true);
+                                    onUpdated.run();
+                                });
                     }
                 }
             });

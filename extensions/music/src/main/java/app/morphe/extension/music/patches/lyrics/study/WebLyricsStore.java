@@ -72,6 +72,29 @@ public final class WebLyricsStore {
         return load(track).length() > 0;
     }
 
+    @Nullable
+    public static synchronized String sourceUrl(TrackInfo track) {
+        final String url = load(track).optString("url", "");
+        return url.isEmpty() ? null : url;
+    }
+
+    @Nullable
+    public static String sourceHost(TrackInfo track) {
+        final String url = sourceUrl(track);
+        if (url == null) {
+            return null;
+        }
+        if ("clipboard".equals(url)) {
+            return url;
+        }
+        try {
+            final String host = java.net.URI.create(url).getHost();
+            return host == null || host.isEmpty() ? url : host;
+        } catch (IllegalArgumentException ex) {
+            return url;
+        }
+    }
+
     public static synchronized void delete(TrackInfo track) {
         final File file = file(track);
         if (file != null && file.isFile() && !file.delete()) {

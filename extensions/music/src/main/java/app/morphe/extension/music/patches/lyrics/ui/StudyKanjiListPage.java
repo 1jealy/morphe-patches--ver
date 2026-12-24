@@ -56,10 +56,19 @@ final class StudyKanjiListPage extends LyricsStudyDialog.Page {
             final LinearLayout row = dialog.views.addEntry(content, kanji.character() + "  " + kanji.meaning(),
                     StudyMarks.readings(kanji) + "\n" + String.join(", ", words),
                     () -> dialog.open(new StudyKanjiPage(dialog, kanji)));
+            final android.widget.Button[] buttonRef = new android.widget.Button[1];
+            final String line = StudyWordsPage.lineOf(dialog, used.words().get(0));
+            buttonRef[0] = dialog.views.addEntryAction(row, "", false, () -> {
+                StudyMarks.applyToggleKanji(dialog, kanji, line);
+                final boolean nowSaved = StudyMarks.isSaved(kanji);
+                buttonRef[0].setText(str(nowSaved ? "morphe_music_lyrics_study_saved"
+                        : "morphe_music_lyrics_study_save"));
+                app.morphe.extension.shared.ui.CustomDialog.setButtonColors(buttonRef[0], nowSaved);
+            });
             final boolean saved = StudyMarks.isSaved(kanji);
-            dialog.views.addEntryAction(row, str(saved ? "morphe_music_lyrics_study_saved"
-                    : "morphe_music_lyrics_study_save"), saved, () -> StudyMarks.toggleSaved(
-                    dialog, kanji, StudyWordsPage.lineOf(dialog, used.words().get(0))));
+            buttonRef[0].setText(str(saved ? "morphe_music_lyrics_study_saved"
+                    : "morphe_music_lyrics_study_save"));
+            app.morphe.extension.shared.ui.CustomDialog.setButtonColors(buttonRef[0], saved);
         }
     }
 }

@@ -80,13 +80,16 @@ final class StudyWordPage extends LyricsStudyDialog.Page {
 
         final LinearLayout actions = views.addActions(content);
         views.addAction(actions, str("morphe_music_lyrics_study_speak_word"), false, () -> dialog.speaker.speak(base));
+        views.addAction(actions, str("morphe_music_lyrics_study_speak_slow"), false,
+                () -> dialog.speaker.speak(base, true));
         if (!word.grammar()) {
             final State state = KnownWords.stateOf(word.key(), word.level());
             final String line = inSong != null ? StudyWordsPage.lineOf(dialog, inSong) : saved != null ? saved.line() : "";
-            views.addAction(actions, str(state == State.KNOWN ? "morphe_music_lyrics_study_known"
+            final LinearLayout marks = views.addActions(content);
+            views.addAction(marks, str(state == State.KNOWN ? "morphe_music_lyrics_study_known"
                             : "morphe_music_lyrics_study_mark_known"), state == State.KNOWN,
                     () -> StudyMarks.toggleKnown(dialog, word, state, line));
-            views.addAction(actions, str(saved != null ? "morphe_music_lyrics_study_saved"
+            views.addAction(marks, str(saved != null ? "morphe_music_lyrics_study_saved"
                             : "morphe_music_lyrics_study_save"), saved != null,
                     () -> StudyMarks.toggleSaved(dialog, word, line));
         }

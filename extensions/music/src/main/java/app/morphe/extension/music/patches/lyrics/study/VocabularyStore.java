@@ -16,7 +16,9 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
@@ -59,6 +61,8 @@ public final class VocabularyStore {
 
     private static String read = "";
     private static List<SavedWord> parsed = List.of();
+    private static Map<String, SavedWord> wordIndex = Map.of();
+    private static Map<String, SavedWord> kanjiIndex = Map.of();
 
     private VocabularyStore() {
     }
@@ -71,20 +75,31 @@ public final class VocabularyStore {
     private static List<SavedWord> stored() {
         final String json = Settings.LYRICS_VOCABULARY.get();
         if (!json.equals(read)) {
-            parsed = parse(json);
-            read = json;
+            updateCache(json, parse(json));
         }
         return parsed;
     }
 
-    @Nullable
-    public static synchronized SavedWord find(Kind kind, String word) {
-        for (SavedWord saved : stored()) {
-            if (saved.kind() == kind && saved.word().equals(word)) {
-                return saved;
+    private static void updateCache(String json, List<SavedWord> words) {
+        final Map<String, SavedWord> nextWords = new HashMap<>(words.size() * 2);
+        final Map<String, SavedWord> nextKanji = new HashMap<>();
+        for (SavedWord saved : words) {
+            if (saved.kind() == Kind.KANJI) {
+                nextKanji.putIfAbsent(saved.word(), saved);
+            } else {
+                nextWords.putIfAbsent(saved.word(), saved);
             }
         }
-        return null;
+        parsed = List.copyOf(words);
+        wordIndex = nextWords;
+        kanjiIndex = nextKanji;
+        read = json;
+    }
+
+    @Nullable
+    public static synchronized SavedWord find(Kind kind, String word) {
+        stored();
+        return (kind == Kind.KANJI ? kanjiIndex : wordIndex).get(word);
     }
 
     public static boolean contains(String word) {
@@ -96,20 +111,74 @@ public final class VocabularyStore {
         return addAll(List.of(word)) == 1;
     }
 
-    /** @return How many fit into the list. */
-    public static synchronized int addAll(List<SavedWord> added) {
-        final List<SavedWord> words = words();
-        int count = 0;
-        for (SavedWord word : added) {
-            words.removeIf(saved -> saved.kind() == word.kind() && saved.word().equals(word.word()));
-            if (words.size() >= MAX_WORDS) {
-                break;
+    /** @return How many fit into the list. Learned words graduate to {@link KnownWords} to make room. */
+    public static int addAll(List<SavedWord> added) {
+        final List<String> graduated = new ArrayList<>();
+        final int count;
+        synchronized (VocabularyStore.class) {
+            final List<SavedWord> words = words();
+            int inserted = 0;
+            for (SavedWord word : added) {
+                words.removeIf(saved -> saved.kind() == word.kind() && saved.word().equals(word.word()));
+                if (words.size() >= MAX_WORDS) {
+                    int learnedAt = -1;
+                    for (int i = words.size() - 1; i >= 0; i--) {
+                        if (words.get(i).learned()) {
+                            learnedAt = i;
+                            break;
+                        }
+                    }
+                    if (learnedAt < 0) {
+                        break;
+                    }
+                    final SavedWord removed = words.remove(learnedAt);
+                    if (removed.kind() == Kind.WORD) {
+                        graduated.add(removed.word());
+                    }
+                }
+                words.add(0, word);
+                inserted++;
             }
-            words.add(0, word);
-            count++;
+            if (inserted > 0) {
+                save(words);
+            }
+            count = inserted;
         }
-        if (count > 0) {
-            save(words);
+        // Promote outside VocabularyStore's lock to preserve KnownWords -> VocabularyStore lock ordering.
+        for (String key : graduated) {
+            KnownWords.addFromGraduation(key);
+        }
+        return count;
+    }
+
+    /**
+     * Moves every learned word out of the vocabulary into {@link KnownWords} (and drops learned
+     * kanji from the review list) to free slots for new words.
+     *
+     * @return How many learned entries were cleared.
+     */
+    public static int graduateLearned() {
+        final List<String> graduated = new ArrayList<>();
+        final int count;
+        synchronized (VocabularyStore.class) {
+            final List<SavedWord> words = words();
+            final List<SavedWord> kept = new ArrayList<>(words.size());
+            for (SavedWord saved : words) {
+                if (saved.learned()) {
+                    if (saved.kind() == Kind.WORD) {
+                        graduated.add(saved.word());
+                    }
+                } else {
+                    kept.add(saved);
+                }
+            }
+            count = words.size() - kept.size();
+            if (count > 0) {
+                save(kept);
+            }
+        }
+        for (String key : graduated) {
+            KnownWords.addFromGraduation(key);
         }
         return count;
     }
@@ -135,8 +204,7 @@ public final class VocabularyStore {
     private static void save(List<SavedWord> words) {
         final String json = serialize(words);
         Settings.LYRICS_VOCABULARY.save(json);
-        parsed = List.copyOf(words);
-        read = json;
+        updateCache(json, words);
     }
 
     /** Tab separated lines, which Anki and spreadsheets import as they are. */
@@ -146,6 +214,19 @@ public final class VocabularyStore {
             out.append(cell(word.form())).append('\t')
                     .append(cell(word.reading())).append('\t')
                     .append(cell(word.meaning())).append('\n');
+        }
+        return out.toString();
+    }
+
+    /** Tab separated lines including the lyric line and song title. */
+    public static String toDetailedTabSeparated(List<SavedWord> words) {
+        final StringBuilder out = new StringBuilder();
+        for (SavedWord word : words) {
+            out.append(cell(word.form())).append('\t')
+                    .append(cell(word.reading())).append('\t')
+                    .append(cell(word.meaning())).append('\t')
+                    .append(cell(word.line())).append('\t')
+                    .append(cell(word.song())).append('\n');
         }
         return out.toString();
     }

@@ -225,15 +225,50 @@ public final class WebLyricsMatcher {
     /** The page line that holds each lyric line, or -1. Both are gone through in order. */
     private int[] anchorByText() {
         final String[] pageKeys = new String[page.size()];
+        final int[][] pageBigrams = new int[pageKeys.length][];
         for (int j = 0; j < pageKeys.length; j++) {
             pageKeys[j] = key(page.get(j));
+            pageBigrams[j] = bigrams(pageKeys[j]);
         }
-        return anchor((i, j) -> textSimilarity(keys[i], pageKeys[j]), MIN_TEXT_SIMILARITY,
+        final int[][] lineBigrams = new int[keys.length][];
+        for (int i = 0; i < keys.length; i++) {
+            lineBigrams[i] = bigrams(keys[i]);
+        }
+        return anchor((i, j) -> textSimilarity(keys[i], lineBigrams[i], pageKeys[j], pageBigrams[j]),
+                MIN_TEXT_SIMILARITY,
                 (i, j) -> pageKeys[j].length() > keys[i].length() && pageKeys[j].contains(keys[i]));
     }
 
     private int[] anchorBySound() {
-        return anchor((i, j) -> soundSimilarity(i, page.get(j)), MIN_SOUND_SIMILARITY, (i, j) -> false);
+        final int n = sounds.size();
+        final int m = page.size();
+        final String[] soundPrepared = new String[n];
+        for (int i = 0; i < n; i++) {
+            soundPrepared[i] = HangulPhonetics.prepare(sounds.get(i));
+        }
+        final boolean[] originalScript = new boolean[m];
+        final String[] pagePrepared = new String[m];
+        final boolean[] pageLooksJp = new boolean[m];
+        for (int j = 0; j < m; j++) {
+            final String text = page.get(j);
+            originalScript[j] = isOriginalScript(text);
+            if (!originalScript[j]) {
+                if (hasSounds) {
+                    pagePrepared[j] = HangulPhonetics.prepare(toHangul(text));
+                } else if (japanese) {
+                    pageLooksJp[j] = HangulPhonetics.looksJapanese(text);
+                }
+            }
+        }
+        return anchor((i, j) -> {
+            if (originalScript[j]) {
+                return 0;
+            }
+            if (sounds.get(i).isEmpty()) {
+                return !hasSounds && japanese && pageLooksJp[j] ? 1 : 0;
+            }
+            return HangulPhonetics.similarityPrepared(pagePrepared[j], soundPrepared[i]);
+        }, MIN_SOUND_SIMILARITY, (i, j) -> false);
     }
 
     private interface Similarity {
@@ -248,14 +283,13 @@ public final class WebLyricsMatcher {
     private int[] anchor(Similarity similarity, double minimum, Contains holdsMore) {
         final int n = keys.length;
         final int m = page.size();
-        final float[][] scores = new float[n][m];
         final float[][] best = new float[n + 1][m + 1];
         for (int i = n - 1; i >= 0; i--) {
+            final boolean empty = keys[i].isEmpty();
             for (int j = m - 1; j >= 0; j--) {
                 float value = Math.max(best[i + 1][j], best[i][j + 1]);
-                final double score = keys[i].isEmpty() ? 0 : similarity.of(i, j);
+                final double score = empty ? 0 : similarity.of(i, j);
                 if (score >= minimum) {
-                    scores[i][j] = (float) score;
                     // A page line can hold two lyric lines.
                     final float rest = holdsMore.test(i, j) ? Math.max(best[i + 1][j], best[i + 1][j + 1])
                             : best[i + 1][j + 1];
@@ -269,10 +303,12 @@ public final class WebLyricsMatcher {
         int i = 0;
         int j = 0;
         while (i < n && j < m) {
-            if (scores[i][j] > 0) {
+            final double raw = keys[i].isEmpty() ? 0 : similarity.of(i, j);
+            final float score = raw >= minimum ? (float) raw : 0f;
+            if (score > 0) {
                 final boolean more = holdsMore.test(i, j) && best[i + 1][j] >= best[i + 1][j + 1];
                 final float rest = more ? best[i + 1][j] : best[i + 1][j + 1];
-                if (best[i][j] == scores[i][j] + rest) {
+                if (best[i][j] == score + rest) {
                     anchors[i++] = j;
                     if (!more) {
                         j++;
@@ -541,6 +577,22 @@ public final class WebLyricsMatcher {
     }
 
     static double textSimilarity(String a, String b) {
+        return textSimilarity(a, bigrams(a), b, bigrams(b));
+    }
+
+    private static int[] bigrams(String text) {
+        if (text.length() < 2) {
+            return new int[0];
+        }
+        final int[] pairs = new int[text.length() - 1];
+        for (int i = 0; i < pairs.length; i++) {
+            pairs[i] = (text.charAt(i) << 16) | text.charAt(i + 1);
+        }
+        Arrays.sort(pairs);
+        return pairs;
+    }
+
+    private static double textSimilarity(String a, int[] bigramsA, String b, int[] bigramsB) {
         if (a.isEmpty() || b.isEmpty()) {
             return 0;
         }
@@ -554,20 +606,21 @@ public final class WebLyricsMatcher {
         if (shorter < 2 || shorter * 2 < Math.max(a.length(), b.length())) {
             return 0;
         }
-        final Map<String, Integer> pairs = new HashMap<>();
-        for (int i = 0; i + 2 <= a.length(); i++) {
-            pairs.merge(a.substring(i, i + 2), 1, Integer::sum);
-        }
         int shared = 0;
-        for (int i = 0; i + 2 <= b.length(); i++) {
-            final String pair = b.substring(i, i + 2);
-            final int left = pairs.getOrDefault(pair, 0);
-            if (left > 0) {
+        int p = 0;
+        int q = 0;
+        while (p < bigramsA.length && q < bigramsB.length) {
+            if (bigramsA[p] == bigramsB[q]) {
                 shared++;
-                pairs.put(pair, left - 1);
+                p++;
+                q++;
+            } else if (bigramsA[p] < bigramsB[q]) {
+                p++;
+            } else {
+                q++;
             }
         }
-        return 2.0 * shared / (a.length() + b.length() - 2);
+        return 2.0 * shared / (bigramsA.length + bigramsB.length);
     }
 
     /** What two copies of a line have in common: no spacing, punctuation, width or furigana. */

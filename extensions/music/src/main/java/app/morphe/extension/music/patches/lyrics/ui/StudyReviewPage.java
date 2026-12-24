@@ -26,9 +26,10 @@ import app.morphe.extension.music.patches.lyrics.study.SongVocabulary.SongWord;
 import app.morphe.extension.music.patches.lyrics.study.VocabularyStore;
 import app.morphe.extension.music.patches.lyrics.study.VocabularyStore.Kind;
 import app.morphe.extension.music.patches.lyrics.study.VocabularyStore.SavedWord;
+import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.ui.Dim;
 
-/** Asks for the saved words whose day has come, one card at a time. */
+/** Asks for the saved words whose day has come, one card at a time, with undo and optional auto-speak. */
 final class StudyReviewPage extends LyricsStudyDialog.Page {
 
     private final LyricsStudyDialog dialog;
@@ -58,6 +59,15 @@ final class StudyReviewPage extends LyricsStudyDialog.Page {
             return;
         }
         final StudyViews views = dialog.views;
+        if (session.canUndo()) {
+            views.addAction(actions, str("morphe_music_lyrics_study_review_undo"), false, () -> {
+                if (session != null && session.undo()) {
+                    answerShown = false;
+                    dialog.scrollToTop();
+                    dialog.refresh();
+                }
+            });
+        }
         if (session.isFinished()) {
             views.addAction(actions, str("morphe_music_lyrics_study_review_finish"), true, () -> {
                 session = null;
@@ -66,6 +76,9 @@ final class StudyReviewPage extends LyricsStudyDialog.Page {
         } else if (!answerShown) {
             views.addAction(actions, str("morphe_music_lyrics_study_review_show"), true, () -> {
                 answerShown = true;
+                if (Settings.LYRICS_STUDY_REVIEW_AUTO_SPEAK.get() && session != null && !session.isFinished()) {
+                    dialog.speaker.speak(session.current().form());
+                }
                 dialog.refresh();
             });
         } else {
@@ -123,11 +136,17 @@ final class StudyReviewPage extends LyricsStudyDialog.Page {
         views.addText(content, str("morphe_music_lyrics_study_review_progress", words.size(), learned), 15);
         views.addProgress(content, (float) learned / words.size());
         views.addSecondary(content, str("morphe_music_lyrics_study_review_hint"), 14);
+        final boolean autoSpeak = Settings.LYRICS_STUDY_REVIEW_AUTO_SPEAK.get();
         final boolean anyDue = due > 0;
-        views.addAction(views.addActions(content), str(anyDue ? "morphe_music_lyrics_study_review_start"
+        final LinearLayout controls = views.addActions(content);
+        views.addAction(controls, str(anyDue ? "morphe_music_lyrics_study_review_start"
                 : "morphe_music_lyrics_study_review_early"), anyDue, () -> {
             session = new Session(words, anyDue, today);
             answerShown = false;
+            dialog.refresh();
+        });
+        views.addAction(controls, str("morphe_music_lyrics_study_review_auto_speak"), autoSpeak, () -> {
+            Settings.LYRICS_STUDY_REVIEW_AUTO_SPEAK.save(!autoSpeak);
             dialog.refresh();
         });
     }
@@ -150,9 +169,14 @@ final class StudyReviewPage extends LyricsStudyDialog.Page {
         if (!word.song().isEmpty()) {
             views.addSecondary(content, word.song(), 13).setGravity(Gravity.CENTER);
         }
+        final boolean autoSpeak = Settings.LYRICS_STUDY_REVIEW_AUTO_SPEAK.get();
         final LinearLayout more = views.addActions(content);
         views.addAction(more, str("morphe_music_lyrics_study_speak_word"), false,
                 () -> dialog.speaker.speak(word.form()));
+        views.addAction(more, str("morphe_music_lyrics_study_review_auto_speak"), autoSpeak, () -> {
+            Settings.LYRICS_STUDY_REVIEW_AUTO_SPEAK.save(!autoSpeak);
+            dialog.refresh();
+        });
         views.addAction(more, str("morphe_music_lyrics_study_details"), false,
                 () -> StudyVocabularyPage.open(dialog, word));
     }

@@ -324,4 +324,40 @@ public class HangulReadingEngineTest {
         // Broken markup must not end in an error.
         assertEquals(List.of("a", "b"), LyricsPageText.parse("<div><p>a</div></p><p>b<br><ruby>").lines());
     }
+
+    @Test
+    public void fallsBackToTistoryAndNaverBlogFromNaverSearch() throws IOException {
+        final Site site = new Site();
+        site.pages.put("https://m.search.naver.com/search.naver?query=겨울 일기 아무개 가사 발음 해석",
+                "<a href=\"https://blog.naver.com/user123/999\">nav</a>"
+                        + "<a href=\"https://sample.tistory.com/tag/jpop\">skip</a>"
+                        + "<a href=\"https://sample.tistory.com/42\">ts</a>");
+        site.pages.put("https://m.blog.naver.com/user123/999", "<html><body>아무 관련 없는 글</body></html>");
+        site.pages.put("https://sample.tistory.com/42", HANEUM_SONG);
+        final Found found = site.resolve("겨울 일기", new HashSet<>());
+        assertEquals("https://sample.tistory.com/42", found.url());
+        assertEquals(100, found.match().matchedPercent());
+        assertTrue(found.used());
+    }
+
+    @Test
+    public void normalizesExternalBlogPostLinks() {
+        assertEquals("https://m.blog.naver.com/my_blog/12345",
+                LyricsPageText.externalPostLink("https://blog.naver.com/my_blog/12345?from=naver"));
+        assertEquals("https://m.blog.naver.com/my_blog/67890",
+                LyricsPageText.externalPostLink("https://blog.naver.com/PostView.naver?blogId=my_blog&logNo=67890"));
+        assertEquals("https://music.tistory.com/123",
+                LyricsPageText.externalPostLink("http://music.tistory.com/m/123"));
+        assertEquals("", LyricsPageText.externalPostLink("https://music.tistory.com/category/jpop"));
+        assertEquals("", LyricsPageText.externalPostLink("https://evil.example.com/123"));
+    }
+
+    @Test
+    public void allowsOnlySupportedLyricAndBlogHosts() {
+        assertTrue(HangulReadingEngine.isAllowed("https://m.search.naver.com/search.naver?query=a"));
+        assertTrue(HangulReadingEngine.isAllowed("https://m.blog.naver.com/user/1"));
+        assertTrue(HangulReadingEngine.isAllowed("https://abc.tistory.com/42"));
+        assertFalse(HangulReadingEngine.isAllowed("https://tistory.com/42"));
+        assertFalse(HangulReadingEngine.isAllowed("https://evil.tistory.com.attacker.com/42"));
+    }
 }

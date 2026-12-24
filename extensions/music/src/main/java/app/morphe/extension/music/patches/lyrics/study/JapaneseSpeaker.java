@@ -29,6 +29,7 @@ import app.morphe.extension.shared.Utils;
 public final class JapaneseSpeaker {
 
     private static final float SPEECH_RATE = 0.8f;
+    private static final float SLOW_SPEECH_RATE = 0.55f;
     private static final String UTTERANCE_ID = "morphe_lyrics_study";
 
     private final AudioManager audioManager;
@@ -38,6 +39,7 @@ public final class JapaneseSpeaker {
     private boolean ready;
     @Nullable
     private String pending;
+    private boolean pendingSlow;
 
     public JapaneseSpeaker(Context context) {
         audioManager = (AudioManager) context.getSystemService(Context.AUDIO_SERVICE);
@@ -51,13 +53,19 @@ public final class JapaneseSpeaker {
 
     /** The engine is started with the first word, as most dialogs are closed without one. */
     public void speak(String text) {
+        speak(text, false);
+    }
+
+    public void speak(String text, boolean slow) {
         Utils.verifyOnMainThread();
         if (ready && engine != null) {
             audioManager.requestAudioFocus(focusRequest);
+            engine.setSpeechRate(slow ? SLOW_SPEECH_RATE : SPEECH_RATE);
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, UTTERANCE_ID);
             return;
         }
         pending = text;
+        pendingSlow = slow;
         if (engine == null) {
             engine = new TextToSpeech(Utils.getContext(),
                     status -> Utils.runOnMainThread(() -> onEngineStarted(status)));
@@ -96,8 +104,10 @@ public final class JapaneseSpeaker {
         ready = true;
         if (pending != null) {
             final String text = pending;
+            final boolean slow = pendingSlow;
             pending = null;
-            speak(text);
+            pendingSlow = false;
+            speak(text, slow);
         }
     }
 

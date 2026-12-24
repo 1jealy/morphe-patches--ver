@@ -168,4 +168,34 @@ public class ReviewScheduleTest {
         assertEquals(State.UNKNOWN, KnownWords.stateOf("w0", 0));
         assertEquals(State.KNOWN, KnownWords.stateOf("w1", 0));
     }
+
+    @Test
+    public void sessionUndoRestoresQueueAndStoredWord() {
+        VocabularyStore.addAll(List.of(word("一"), word("二")));
+        final Session session = new Session(VocabularyStore.words(), true, TODAY);
+        assertFalse(session.canUndo());
+        assertFalse(session.undo());
+
+        final SavedWord first = session.current();
+        session.answer(Answer.FORGOT);
+        assertTrue(session.canUndo());
+        assertEquals(1, VocabularyStore.find(Kind.WORD, first.word()).lapses());
+        assertFalse(first.word().equals(session.current().word()));
+
+        assertTrue(session.undo());
+        assertEquals(first.word(), session.current().word());
+        assertEquals(0, VocabularyStore.find(Kind.WORD, first.word()).lapses());
+        assertEquals(0, session.done());
+
+        session.answer(Answer.KNEW);
+        session.answer(Answer.KNEW);
+        assertTrue(session.isFinished());
+        assertEquals(2, session.done());
+
+        // Undo from the finished screen restores the last card cleanly.
+        assertTrue(session.undo());
+        assertFalse(session.isFinished());
+        assertEquals(1, session.done());
+        assertEquals(0, VocabularyStore.find(Kind.WORD, session.current().word()).step());
+    }
 }

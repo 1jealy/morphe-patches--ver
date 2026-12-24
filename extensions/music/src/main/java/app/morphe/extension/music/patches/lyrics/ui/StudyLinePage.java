@@ -13,7 +13,11 @@ import static app.morphe.extension.shared.StringRef.str;
 
 import android.view.Gravity;
 import android.widget.Button;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -23,6 +27,7 @@ import java.util.Map;
 import java.util.Set;
 
 import app.morphe.extension.music.patches.lyrics.LyricsAvailability;
+import app.morphe.extension.music.patches.lyrics.LyricsManager;
 import app.morphe.extension.music.patches.lyrics.derive.ProcessingProviders;
 import app.morphe.extension.music.patches.lyrics.model.LyricsLine;
 import app.morphe.extension.music.patches.lyrics.romanizers.JapaneseWordAnalyzer;
@@ -31,15 +36,17 @@ import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiDictStore;
 import app.morphe.extension.music.patches.lyrics.romanizers.RomanizationDictionary;
 import app.morphe.extension.music.patches.lyrics.study.SongVocabulary.LineWord;
 import app.morphe.extension.music.patches.lyrics.study.StudyConnection;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.theme.ThemeUtils;
 import app.morphe.extension.shared.translation.TextTranslator;
 import app.morphe.extension.shared.ui.CustomDialog;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.shared.ui.SheetBottomDialog;
 
-/** One line of the lyrics: how it is read, what it means, and each of its words. */
+/** One line of the lyrics: how it is read, what it means, interactive word chips, and each word. */
 final class StudyLinePage extends LyricsStudyDialog.Page {
 
     private final LyricsStudyDialog dialog;
@@ -51,33 +58,63 @@ final class StudyLinePage extends LyricsStudyDialog.Page {
         this.dialog = dialog;
     }
 
+    void clearFallbackTranslations() {
+        translations.clear();
+        requested.clear();
+    }
+
     @Override
     void fill(LinearLayout content) {
+        if (dialog.lyrics == null || dialog.lineNumbers.isEmpty()) {
+            return;
+        }
         final StudyViews views = dialog.views;
         final int number = dialog.lineNumbers.get(dialog.at);
         final LyricsLine line = dialog.lyrics.lines().get(number);
         final String text = line.text().trim();
         dialog.setTitle(str("morphe_music_lyrics_study_title") + "  " + (dialog.at + 1) + "/" + dialog.lineNumbers.size());
 
+        final boolean currentTrack = dialog.isCurrentTrack();
+        if (!currentTrack && HangulReadings.isJapanese(LyricsManager.getInstance().getCurrentLyrics())) {
+            final LinearLayout banner = views.addActions(content);
+            views.addAction(banner, str("morphe_music_lyrics_study_switch_song"), true, dialog::switchToCurrentTrack);
+        }
+
         views.addBold(content, text, 22).setTextIsSelectable(true);
         final List<LineWord> words = dialog.vocabulary == null ? List.of() : dialog.vocabulary.ofLine(number);
         if (!words.isEmpty()) {
             final List<StudyWord> split = new ArrayList<>(words.size());
+            final List<LineWord> chipWords = new ArrayList<>(words.size());
             for (LineWord word : words) {
                 if (!word.expression()) {
                     split.add(word.word());
+                    chipWords.add(word);
                 }
             }
+            addWordChips(content, chipWords);
             views.addSecondary(content, JapaneseWordAnalyzer.lineReading(split), 15);
-            views.addText(content, joinHangul(split), 17);
+            views.addText(content, joinHangul(split), 16);
         }
         addTranslation(content, line, number, text);
 
         final LinearLayout listen = views.addActions(content);
         views.addAction(listen, str("morphe_music_lyrics_study_speak"), false, () -> dialog.speaker.speak(text));
-        if (dialog.lyrics.synced()) {
-            views.addAction(listen, str("morphe_music_lyrics_study_play_line"), false,
-                    () -> dialog.host.playLine(line, number));
+        views.addAction(listen, str("morphe_music_lyrics_study_speak_slow"), false,
+                () -> dialog.speaker.speak(text, true));
+        if (currentTrack) {
+            final int playingAt = currentLinePosition();
+            if (dialog.lyrics.synced()) {
+                views.addAction(listen, str("morphe_music_lyrics_study_play_line"), false,
+                        () -> dialog.host.playLine(line, number));
+            }
+            if (playingAt >= 0 && playingAt != dialog.at) {
+                final LinearLayout jump = views.addActions(content);
+                views.addAction(jump, str("morphe_music_lyrics_study_jump_current"), false, () -> {
+                    dialog.at = playingAt;
+                    dialog.scrollToTop();
+                    dialog.refresh();
+                });
+            }
         }
 
         if (dialog.vocabulary == null) {
@@ -90,6 +127,55 @@ final class StudyLinePage extends LyricsStudyDialog.Page {
         }
     }
 
+    private void addWordChips(LinearLayout content, List<LineWord> words) {
+        if (words.isEmpty() || dialog.vocabulary == null) {
+            return;
+        }
+        final LinearLayout row = dialog.views.row();
+        row.setPadding(0, Dim.dp8, 0, Dim.dp4);
+        for (LineWord lineWord : words) {
+            final LinearLayout chip = dialog.views.column();
+            chip.setGravity(Gravity.CENTER_HORIZONTAL);
+            chip.setBackground(CustomDialog.createRoundedBackground(10, ThemeUtils.getDialogFaintColor()));
+            chip.setPadding(Dim.dp8, Dim.dp4, Dim.dp8, Dim.dp4);
+            final TextView surface = CustomDialog.createBoldText(dialog.context, lineWord.word().surface(), 15);
+            surface.setGravity(Gravity.CENTER);
+            final String hangul = lineWord.word().hangul();
+            final TextView reading = CustomDialog.createSecondaryText(
+                    dialog.context, hangul.isEmpty() ? lineWord.word().reading() : hangul, 12);
+            reading.setGravity(Gravity.CENTER);
+            chip.addView(surface);
+            if (reading.getText().length() > 0) {
+                chip.addView(reading);
+            }
+            chip.setOnClickListener(v -> dialog.open(
+                    new StudyWordPage(dialog, lineWord, dialog.vocabulary.find(lineWord.key()))));
+            final LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(Dim.dp8);
+            row.addView(chip, params);
+        }
+        final HorizontalScrollView chipScroll = new HorizontalScrollView(dialog.context);
+        chipScroll.setHorizontalScrollBarEnabled(false);
+        chipScroll.addView(row);
+        content.addView(chipScroll, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private int currentLinePosition() {
+        final int current = dialog.host.currentLineIndex();
+        if (current < 0) {
+            return -1;
+        }
+        int best = -1;
+        for (int i = 0; i < dialog.lineNumbers.size(); i++) {
+            if (dialog.lineNumbers.get(i) <= current) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
     @Override
     void fillActions(LinearLayout actions) {
         dialog.views.addAction(actions, str("morphe_music_lyrics_study_previous"), false, () -> move(-1));
@@ -97,7 +183,7 @@ final class StudyLinePage extends LyricsStudyDialog.Page {
         dialog.views.addAction(actions, str("morphe_music_lyrics_study_next"), true, () -> move(1));
     }
 
-    private void move(int by) {
+    void move(int by) {
         final int target = dialog.at + by;
         if (target >= 0 && target < dialog.lineNumbers.size()) {
             dialog.at = target;
@@ -106,8 +192,28 @@ final class StudyLinePage extends LyricsStudyDialog.Page {
         }
     }
 
+    @Nullable
+    private String storedWebTranslation(int number) {
+        if (dialog.track == null || dialog.lyrics == null) {
+            return null;
+        }
+        final List<String> all = new ArrayList<>(dialog.lyrics.lines().size());
+        for (LyricsLine l : dialog.lyrics.lines()) {
+            all.add(l.text() == null ? "" : l.text());
+        }
+        final List<String> web = WebLyricsStore.translations(
+                dialog.track, all, LyricsAvailability.translationLanguage());
+        if (web == null || number >= web.size() || web.get(number).isEmpty()) {
+            return null;
+        }
+        return web.get(number);
+    }
+
     private void addTranslation(LinearLayout content, LyricsLine line, int number, String text) {
-        String known = dialog.host.translationAt(line, number);
+        String known = storedWebTranslation(number);
+        if (known == null) {
+            known = dialog.host.translationAt(line, number);
+        }
         if (known == null) {
             known = translations.get(number);
         }

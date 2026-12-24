@@ -141,10 +141,8 @@ final class LyricsSearchDialog {
                     + Uri.encode(title + " by " + artist + " lyrics"));
         });
 
-        // The same terms, for pages where someone wrote a translation or a reading of the song.
-        addWebSearchButton(context, content, "morphe_music_lyrics_search_translation",
-                titleInput, artistInput, (title, artist) -> callbacks.onWebSearch(title, artist, false));
-        addWebSearchButton(context, content, "morphe_music_lyrics_search_pronunciation",
+        // Automatically finds Korean translations and readings from Haneum, Namuwiki and Korean blogs.
+        addWebSearchButton(context, content, "morphe_music_lyrics_web_title",
                 titleInput, artistInput, (title, artist) -> callbacks.onWebSearch(title, artist, true));
 
         final SlideDialog[] dialogRef = new SlideDialog[1];

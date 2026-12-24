@@ -61,6 +61,16 @@ public final class WebLyricsLookup {
         void onWebLyricsFound(Lyrics lyrics, boolean translation, boolean reading);
     }
 
+    /** Result of an on-demand automatic search triggered by the user. */
+    public record ManualResult(@Nullable WebLyricsMatcher.Match match, String url,
+                               boolean autoApplied, boolean refused, boolean failed) {
+    }
+
+    public interface ManualCallback {
+        /** Called on the main thread. */
+        void onResult(List<String> lines, ManualResult result);
+    }
+
     private static final int TIMEOUT_MS = 6500;
     /** Songs that are skipped right away are not looked up at all. */
     private static final int START_DELAY_MS = 2000;
@@ -104,6 +114,77 @@ public final class WebLyricsLookup {
 
     public static void setListener(Listener listener) {
         listenerRef = new WeakReference<>(listener);
+    }
+
+    /**
+     * Searches immediately for the given title and artist without delays or miss caches.
+     * Auto-applies when the song has no saved web lyrics yet and the match meets the threshold.
+     */
+    public static Future<?> findNow(TrackInfo track, Lyrics lyrics, String searchTitle, String searchArtist,
+                                    ManualCallback callback) {
+        Utils.verifyOnMainThread();
+        final List<String> lines = new ArrayList<>(lyrics.lines().size());
+        for (LyricsLine line : lyrics.lines()) {
+            lines.add(line.text() == null ? "" : line.text());
+        }
+        final String language = LyricsAvailability.translationLanguage();
+        final int configured = minimumPercent();
+        final int threshold = configured >= 0 ? configured : 80;
+        final boolean canAutoApply = !WebLyricsStore.exists(track);
+        final Set<String> refusing = refusingSites();
+        final boolean metered = StudyConnection.isMetered();
+        return executor.submit(() -> {
+            final int refusingBefore = refusing.size();
+            // User-triggered searches use the Wi-Fi song budget while still counting received bytes.
+            final Allowance allowance = new Allowance(false, 0);
+            WebLyricsMatcher.Match match = null;
+            String url = "";
+            boolean autoApplied = false;
+            boolean failed = false;
+            try {
+                final KuromojiTokenizer tokenizer = KuromojiDictStore.tokenizer();
+                final List<String> sounds = new ArrayList<>(lines.size());
+                for (String line : lines) {
+                    sounds.add(tokenizer == null ? "" : JapaneseWordAnalyzer.lineHangul(line, tokenizer));
+                }
+                final HangulReadingEngine.Found found = new HangulReadingEngine(tokenizer).resolve(
+                        searchTitle, searchArtist, lines, sounds, threshold, refusing,
+                        address -> fetch(address, allowance));
+                if (found != null) {
+                    match = found.match();
+                    url = found.url();
+                    if (found.used() && canAutoApply) {
+                        autoApplied = WebLyricsStore.save(track, lines, match, language, url);
+                    }
+                }
+            } catch (IOException ex) {
+                failed = true;
+                Logger.printDebug(() -> "Manual web lyrics lookup failed: " + ex.getClass().getSimpleName());
+            } catch (RuntimeException ex) {
+                failed = true;
+                Logger.printInfo(() -> "Manual web lyrics lookup failure", ex);
+            }
+            if (metered) {
+                // Record under mobile total while having used the higher user-triggered allowance.
+                final Allowance mobileRecord = new Allowance(true, 0);
+                mobileRecord.received((int) Math.min(Integer.MAX_VALUE, allowance.received()));
+                StudyConnection.save(mobileRecord);
+            } else {
+                StudyConnection.save(allowance);
+            }
+            if (Thread.currentThread().isInterrupted()) {
+                return;
+            }
+            final ManualResult result = new ManualResult(
+                    match, url, autoApplied, refusing.size() > refusingBefore, failed);
+            Utils.runOnMainThread(() -> {
+                final long now = System.currentTimeMillis();
+                for (String site : refusing) {
+                    refusedUntil.putIfAbsent(site, now + REFUSED_MS);
+                }
+                callback.onResult(lines, result);
+            });
+        });
     }
 
     /** Whether pages may be used without asking, which a lookup nobody is waiting for needs. */

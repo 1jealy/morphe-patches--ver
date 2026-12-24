@@ -12,6 +12,8 @@ package app.morphe.extension.music.patches.lyrics.ui;
 import static app.morphe.extension.shared.StringRef.str;
 
 import android.content.Context;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.HorizontalScrollView;
@@ -21,6 +23,7 @@ import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
+import java.lang.ref.SoftReference;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -40,6 +43,7 @@ import app.morphe.extension.music.patches.lyrics.study.JapaneseSpeaker;
 import app.morphe.extension.music.patches.lyrics.study.KanjiDictionary;
 import app.morphe.extension.music.patches.lyrics.study.SongVocabulary;
 import app.morphe.extension.music.patches.lyrics.study.StudyData;
+import app.morphe.extension.music.patches.lyrics.study.VocabularyStore;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.CustomDialog;
@@ -47,9 +51,11 @@ import app.morphe.extension.shared.ui.Dim;
 
 /**
  * Japanese study with the lyrics of the playing song, all on one screen: the lines, the words, the
- * kanji, the reviews and the saved words. Everything opens in here and nothing leaves the app.
+ * kanji, the reviews and the saved words. Reviews and vocabulary also open on non-Japanese tracks.
  */
 final class LyricsStudyDialog {
+
+    private static final int NEAR_BOTTOM_DP = 240;
 
     /** What the dialog needs from the lyrics panel. */
     interface Host {
@@ -60,7 +66,7 @@ final class LyricsStudyDialog {
 
         void playLine(LyricsLine line, int index);
 
-        void searchWeb();
+        void searchWeb(Runnable onUpdated);
     }
 
     enum Tab {
@@ -78,16 +84,27 @@ final class LyricsStudyDialog {
         }
     }
 
+    private record CachedSong(List<String> lines, List<Integer> lineNumbers, SongVocabulary vocabulary) {
+    }
+
+    private static SoftReference<CachedSong> cachedSong = new SoftReference<>(null);
+    private static SoftReference<JapaneseDictionary> cachedDictionary = new SoftReference<>(null);
+    private static SoftReference<KanjiDictionary> cachedKanji = new SoftReference<>(null);
+
     final Context context;
     final Host host;
-    final Lyrics lyrics;
-    final String song;
     final JapaneseSpeaker speaker;
     final StudyViews views;
     /** The Japanese lines, by their number in the lyrics. */
     final List<Integer> lineNumbers = new ArrayList<>();
     /** Index into {@link #lineNumbers}. */
     int at;
+    @Nullable
+    Lyrics lyrics;
+    @Nullable
+    TrackInfo track;
+    String song = "";
+    private String trackKey = "";
 
     /** These are null until they are loaded, which {@link #isLoading} tells from not being there. */
     @Nullable
@@ -99,6 +116,7 @@ final class LyricsStudyDialog {
     private boolean loading;
 
     private final CustomDialog dialog;
+    private final LinearLayout tabRow;
     private final ScrollView scroll;
     private final LinearLayout content;
     private final LinearLayout actions;
@@ -109,39 +127,19 @@ final class LyricsStudyDialog {
     private final Deque<Page> pages = new ArrayDeque<>();
     private Tab tab = Tab.LINE;
     private boolean closed;
+    @Nullable
+    private Runnable onNearBottom;
 
     static void show(Context context, Host host) {
         final LyricsManager manager = LyricsManager.getInstance();
-        final Lyrics lyrics = manager.getCurrentLyrics();
-        if (lyrics == null || lyrics.isEmpty()) {
-            return;
-        }
-        if (!HangulReadings.isJapanese(lyrics)) {
-            Utils.showToastShort(str("morphe_music_lyrics_study_not_japanese"));
-            return;
-        }
-        new LyricsStudyDialog(context, host, lyrics, manager.getCurrentTrack()).open();
+        new LyricsStudyDialog(context, host, manager.getCurrentLyrics(), manager.getCurrentTrack()).open();
     }
 
-    private LyricsStudyDialog(Context context, Host host, Lyrics lyrics, @Nullable TrackInfo track) {
+    private LyricsStudyDialog(Context context, Host host, @Nullable Lyrics lyrics, @Nullable TrackInfo track) {
         this.context = context;
         this.host = host;
-        this.lyrics = lyrics;
-        song = track == null ? "" : track.title() + " - " + track.artist();
         speaker = new JapaneseSpeaker(context);
         views = new StudyViews(context);
-
-        final int current = host.currentLineIndex();
-        for (int i = 0; i < lyrics.lines().size(); i++) {
-            final String text = lyrics.lines().get(i).text();
-            if (ScriptDetector.containsKana(text)
-                    || ScriptDetector.contains(text, Character.UnicodeScript.HAN)) {
-                if (i <= current) {
-                    at = lineNumbers.size();
-                }
-                lineNumbers.add(i);
-            }
-        }
 
         dialog = new CustomDialog.Builder(context).build();
         final LinearLayout header = views.row();
@@ -155,22 +153,28 @@ final class LyricsStudyDialog {
         dialog.addContent(header, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        final LinearLayout names = views.row();
-        addTab(names, Tab.LINE, "morphe_music_lyrics_study_tab_line", new StudyLinePage(this));
-        addTab(names, Tab.WORDS, "morphe_music_lyrics_study_tab_words", new StudyWordsPage(this));
-        addTab(names, Tab.KANJI, "morphe_music_lyrics_study_tab_kanji", new StudyKanjiListPage(this));
-        addTab(names, Tab.REVIEW, "morphe_music_lyrics_study_tab_review", new StudyReviewPage(this));
-        addTab(names, Tab.VOCABULARY, "morphe_music_lyrics_study_tab_vocabulary", new StudyVocabularyPage(this));
+        tabRow = views.row();
         final HorizontalScrollView nameScroll = new HorizontalScrollView(context);
         nameScroll.setHorizontalScrollBarEnabled(false);
         nameScroll.setPadding(0, Dim.dp8, 0, Dim.dp8);
-        nameScroll.addView(names);
+        nameScroll.addView(tabRow);
         dialog.addContent(nameScroll, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         content = views.column();
         scroll = new ScrollView(context);
         scroll.addView(content);
+        scroll.setOnScrollChangeListener((v, scrollX, scrollY, oldScrollX, oldScrollY) -> {
+            final Runnable callback = onNearBottom;
+            if (callback == null || scroll.getChildCount() == 0) {
+                return;
+            }
+            final int childHeight = scroll.getChildAt(0).getHeight();
+            if (scrollY + scroll.getHeight() + Dim.dp(NEAR_BOTTOM_DP) >= childHeight) {
+                callback.run();
+            }
+        });
+        installLineSwipe();
         dialog.addContent(scroll, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         actions = views.row();
         actions.setPadding(0, Dim.dp8, 0, 0);
@@ -179,32 +183,134 @@ final class LyricsStudyDialog {
 
         dialog.getDialog().setOnDismissListener(d -> {
             closed = true;
+            onNearBottom = null;
             speaker.shutdown();
+        });
+
+        applyTrack(lyrics, track);
+    }
+
+    private void installLineSwipe() {
+        final GestureDetector detector = new GestureDetector(context, new GestureDetector.SimpleOnGestureListener() {
+            @Override
+            public boolean onFling(MotionEvent e1, MotionEvent e2, float velocityX, float velocityY) {
+                if (e1 == null || e2 == null || !(pages.peek() instanceof StudyLinePage linePage)) {
+                    return false;
+                }
+                final float dx = e2.getX() - e1.getX();
+                final float dy = e2.getY() - e1.getY();
+                if (Math.abs(dx) > Dim.dp(64) && Math.abs(dx) > Math.abs(dy) * 1.5f
+                        && Math.abs(velocityX) > 300f) {
+                    linePage.move(dx < 0 ? 1 : -1);
+                    return true;
+                }
+                return false;
+            }
+        });
+        scroll.setOnTouchListener((v, event) -> {
+            detector.onTouchEvent(event);
+            return false;
         });
     }
 
-    private void addTab(LinearLayout names, Tab name, String label, Page root) {
+    private void applyTrack(@Nullable Lyrics nextLyrics, @Nullable TrackInfo nextTrack) {
+        lyrics = nextLyrics;
+        track = nextTrack;
+        trackKey = nextTrack == null ? "" : nextTrack.cacheKey();
+        song = nextTrack == null ? "" : nextTrack.title() + " - " + nextTrack.artist();
+        lineNumbers.clear();
+        at = 0;
+        vocabulary = null;
+
+        if (nextLyrics != null && !nextLyrics.isEmpty() && HangulReadings.isJapanese(nextLyrics)) {
+            final int current = host.currentLineIndex();
+            for (int i = 0; i < nextLyrics.lines().size(); i++) {
+                final String text = nextLyrics.lines().get(i).text();
+                if (text != null && (ScriptDetector.containsKana(text)
+                        || ScriptDetector.contains(text, Character.UnicodeScript.HAN))) {
+                    if (i <= current) {
+                        at = lineNumbers.size();
+                    }
+                    lineNumbers.add(i);
+                }
+            }
+        }
+        rebuildTabs();
+    }
+
+    private void rebuildTabs() {
+        tabRow.removeAllViews();
+        tabs.clear();
+        roots.clear();
+        if (!lineNumbers.isEmpty()) {
+            addTab(Tab.LINE, "morphe_music_lyrics_study_tab_line", new StudyLinePage(this));
+            addTab(Tab.WORDS, "morphe_music_lyrics_study_tab_words", new StudyWordsPage(this));
+            addTab(Tab.KANJI, "morphe_music_lyrics_study_tab_kanji", new StudyKanjiListPage(this));
+        }
+        addTab(Tab.REVIEW, "morphe_music_lyrics_study_tab_review", new StudyReviewPage(this));
+        addTab(Tab.VOCABULARY, "morphe_music_lyrics_study_tab_vocabulary", new StudyVocabularyPage(this));
+    }
+
+    private void addTab(Tab name, String label, Page root) {
         final Button button = views.pill(str(label), false, () -> open(name));
         tabs.put(name, button);
         roots.put(name, root);
-        names.addView(button, views.wrapped());
+        tabRow.addView(button, views.wrapped());
     }
 
     private void open() {
         dialog.showFullHeight(true);
         DialogBack.handle(dialog.getDialog(), this::back);
+        final Tab start = !lineNumbers.isEmpty() ? Tab.LINE
+                : VocabularyStore.words().isEmpty() ? Tab.VOCABULARY : Tab.REVIEW;
+        open(start);
         load();
-        open(Tab.LINE);
     }
 
     void close() {
         dialog.dismiss();
     }
 
-    /** The imported lines are shown in the lyrics, so this screen makes room for them. */
+    /** Keeps the study screen open while finding translations/readings from the web. */
     void searchWeb() {
-        close();
-        host.searchWeb();
+        host.searchWeb(() -> {
+            if (!closed) {
+                if (roots.get(Tab.LINE) instanceof StudyLinePage linePage) {
+                    linePage.clearFallbackTranslations();
+                }
+                refresh();
+            }
+        });
+    }
+
+    boolean isCurrentTrack() {
+        final LyricsManager manager = LyricsManager.getInstance();
+        final TrackInfo now = manager.getCurrentTrack();
+        return now != null && now.cacheKey().equals(trackKey) && manager.getCurrentLyrics() == lyrics;
+    }
+
+    void switchToCurrentTrack() {
+        final LyricsManager manager = LyricsManager.getInstance();
+        final Lyrics currentLyrics = manager.getCurrentLyrics();
+        if (currentLyrics == null || !HangulReadings.isJapanese(currentLyrics)) {
+            return;
+        }
+        applyTrack(currentLyrics, manager.getCurrentTrack());
+        load();
+        open(!lineNumbers.isEmpty() ? Tab.LINE : Tab.REVIEW);
+    }
+
+    void setOnNearBottom(@Nullable Runnable callback) {
+        onNearBottom = callback;
+    }
+
+    void refreshActions() {
+        if (closed || pages.isEmpty()) {
+            return;
+        }
+        actions.removeAllViews();
+        pages.peek().fillActions(actions);
+        actions.setVisibility(actions.getChildCount() == 0 ? View.GONE : View.VISIBLE);
     }
 
     boolean isLoading() {
@@ -215,14 +321,37 @@ final class LyricsStudyDialog {
         return closed;
     }
 
-    /** Splits the lyrics into words. Called again once the user has downloaded the word splitter. */
+    /** Splits the lyrics into words (or loads dictionaries only when no Japanese lyrics are open). */
     void load() {
+        final boolean hasLyrics = lyrics != null && !lineNumbers.isEmpty();
+        final List<String> texts = hasLyrics ? lineTexts(lyrics) : List.of();
+        final List<Integer> targetLines = List.copyOf(lineNumbers);
+
+        final JapaneseDictionary warmDict = cachedDictionary.get();
+        final KanjiDictionary warmKanji = cachedKanji.get();
+        final CachedSong warmSong = cachedSong.get();
+        if (warmDict != null && warmKanji != null) {
+            if (!hasLyrics) {
+                dictionary = warmDict;
+                kanji = warmKanji;
+                loading = false;
+                refresh();
+                return;
+            }
+            if (warmSong != null && warmSong.lines().equals(texts)
+                    && warmSong.lineNumbers().equals(targetLines)) {
+                dictionary = warmDict;
+                kanji = warmKanji;
+                vocabulary = warmSong.vocabulary();
+                loading = false;
+                refresh();
+                return;
+            }
+        }
+
         loading = true;
         refresh();
-        final List<String> texts = new ArrayList<>(lyrics.lines().size());
-        for (LyricsLine line : lyrics.lines()) {
-            texts.add(line.text() == null ? "" : line.text());
-        }
+        final Lyrics loadedFor = lyrics;
         Utils.runOnBackgroundThread(() -> {
             JapaneseDictionary words = null;
             KanjiDictionary characters = null;
@@ -230,8 +359,25 @@ final class LyricsStudyDialog {
             try {
                 words = StudyData.words();
                 characters = StudyData.kanji();
-                final KuromojiTokenizer tokenizer = KuromojiDictStore.tokenizer();
-                found = tokenizer == null ? null : new SongVocabulary(texts, lineNumbers, tokenizer, words);
+                if (words != null) {
+                    cachedDictionary = new SoftReference<>(words);
+                }
+                if (characters != null) {
+                    cachedKanji = new SoftReference<>(characters);
+                }
+                if (hasLyrics) {
+                    final CachedSong cached = cachedSong.get();
+                    if (cached != null && cached.lines().equals(texts)
+                            && cached.lineNumbers().equals(targetLines)) {
+                        found = cached.vocabulary();
+                    } else {
+                        final KuromojiTokenizer tokenizer = KuromojiDictStore.tokenizer();
+                        if (tokenizer != null) {
+                            found = new SongVocabulary(texts, targetLines, tokenizer, words);
+                            cachedSong = new SoftReference<>(new CachedSong(texts, targetLines, found));
+                        }
+                    }
+                }
             } catch (RuntimeException ex) {
                 Logger.printException(() -> "Could not split the lyrics into words", ex);
             }
@@ -239,6 +385,9 @@ final class LyricsStudyDialog {
             final KanjiDictionary loadedKanji = characters;
             final SongVocabulary loaded = found;
             Utils.runOnMainThread(() -> {
+                if (closed || lyrics != loadedFor) {
+                    return;
+                }
                 dictionary = loadedWords;
                 kanji = loadedKanji;
                 vocabulary = loaded;
@@ -248,10 +397,22 @@ final class LyricsStudyDialog {
         });
     }
 
+    private static List<String> lineTexts(Lyrics lyrics) {
+        final List<String> texts = new ArrayList<>(lyrics.lines().size());
+        for (LyricsLine line : lyrics.lines()) {
+            texts.add(line.text() == null ? "" : line.text());
+        }
+        return texts;
+    }
+
     void open(Tab name) {
+        final Page root = roots.get(name);
+        if (root == null) {
+            return;
+        }
         tab = name;
         pages.clear();
-        push(roots.get(name));
+        push(root);
     }
 
     /** Opens a page on top of the one on screen, which the back button returns to. */
@@ -309,6 +470,7 @@ final class LyricsStudyDialog {
         if (closed) {
             return;
         }
+        onNearBottom = null;
         final Page page = pages.peek();
         setTitle(str("morphe_music_lyrics_study_title"));
         back.setVisibility(pages.size() > 1 ? View.VISIBLE : View.GONE);

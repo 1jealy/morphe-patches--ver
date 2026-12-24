@@ -60,6 +60,15 @@ public final class KnownWords {
     /** A word that is known does not need to be reviewed any more. */
     public static synchronized void add(String key) {
         VocabularyStore.remove(Kind.WORD, key);
+        addKey(key);
+    }
+
+    /** Called by {@link VocabularyStore} when a learned word leaves the vocabulary, avoiding lock inversion. */
+    static synchronized void addFromGraduation(String key) {
+        addKey(key);
+    }
+
+    private static void addKey(String key) {
         final Set<String> words = words();
         words.remove(key);
         words.add(key);

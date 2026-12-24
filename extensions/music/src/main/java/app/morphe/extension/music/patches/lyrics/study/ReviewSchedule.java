@@ -68,7 +68,11 @@ public final class ReviewSchedule {
     /** The words of one sitting. Each answer is saved at once, so it can be left at any time. */
     public static final class Session {
 
+        private record History(SavedWord before, List<SavedWord> queueSnapshot, int doneBefore) {
+        }
+
         private final List<SavedWord> queue;
+        private final java.util.Deque<History> history = new java.util.ArrayDeque<>();
         private final long today;
         private final int size;
         private int done;
@@ -104,8 +108,14 @@ public final class ReviewSchedule {
             return size;
         }
 
+        public boolean canUndo() {
+            return !history.isEmpty();
+        }
+
         public void answer(Answer answer) {
-            final SavedWord word = queue.remove(0);
+            final SavedWord word = queue.get(0);
+            history.push(new History(word, List.copyOf(queue), done));
+            queue.remove(0);
             final SavedWord next = ReviewSchedule.answer(word, answer, today);
             VocabularyStore.update(next);
             if (answer == Answer.FORGOT) {
@@ -113,6 +123,19 @@ public final class ReviewSchedule {
             } else {
                 done++;
             }
+        }
+
+        /** Reverts the previous answer, restoring both the review queue and the stored word state. */
+        public boolean undo() {
+            if (history.isEmpty()) {
+                return false;
+            }
+            final History last = history.pop();
+            VocabularyStore.update(last.before());
+            queue.clear();
+            queue.addAll(last.queueSnapshot());
+            done = last.doneBefore();
+            return true;
         }
 
         /** Leaves a word out that was removed from the vocabulary or marked as known. */
