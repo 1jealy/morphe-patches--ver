@@ -246,6 +246,49 @@ val libassResources = tasks.register<Sync>("libassResources") {
 }
 sourceSets.main { resources.srcDir(libassResources) }
 
+// The WireGuard engine of the WireGuard proxy patch, built from the Go source in native/wireguard.
+val buildWireGuardNative = tasks.register<Exec>("buildWireGuardNative") {
+    description = "Builds the WireGuard libraries for Android"
+    val source = rootProject.layout.projectDirectory.dir("native/wireguard")
+    val script = rootProject.layout.projectDirectory.file("scripts/build-wireguard-android.sh")
+    val output = source.dir("build/android")
+
+    workingDir(rootProject.projectDir)
+    commandLine("bash", script.asFile.path)
+    environment("WIREGUARD_NATIVE_OUTPUT", output.asFile.path)
+    inputs.files(source.asFileTree.matching { exclude("build/**") }).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.file(script).withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(output)
+}
+
+val wireGuardResources = tasks.register<Sync>("wireGuardResources") {
+    description = "Collects the WireGuard libraries and their licenses into generated resources"
+
+    into(layout.buildDirectory.dir("generated/wireguard"))
+    from(buildWireGuardNative) {
+        include("*/libmorphewireguard.so")
+        into("wireguard")
+    }
+    from(rootProject.file("NOTICE")) {
+        rename { "MORPHE-NOTICE.txt" }
+        into("wireguard/licenses")
+    }
+    from(rootProject.file("LICENSE")) {
+        rename { "MORPHE-LICENSE.txt" }
+        into("wireguard/licenses")
+    }
+    from(rootProject.file("native/wireguard/licenses")) { into("wireguard/licenses/dependencies") }
+    includeEmptyDirs = false
+    doLast {
+        // The patch can not list the files of its own bundle.
+        val licenses = destinationDir.resolve("wireguard/licenses")
+        val paths = licenses.walkTopDown().filter { it.isFile && it.name != "INDEX" }
+            .map { it.relativeTo(licenses).invariantSeparatorsPath }.sorted()
+        licenses.resolve("INDEX").writeText(paths.joinToString("\n"))
+    }
+}
+sourceSets.main { resources.srcDir(wireGuardResources) }
+
 // Release builds recompress the patches file with Zopfli. Its deflate data is about 4% smaller
 // than the default compression level and any zip reader opens it, but it takes minutes, so only
 // the release workflow sets this property. buildAndroid adds classes.dex and signs the patches

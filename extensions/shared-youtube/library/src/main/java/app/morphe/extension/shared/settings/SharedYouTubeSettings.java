@@ -60,6 +60,10 @@ public class SharedYouTubeSettings extends BaseSettings {
     public static final StringSetting PROXY_AUTH_PASSWORD = new StringSetting("morphe_proxy_auth_password", "", true, ImportExport.EXCLUDE, null, parent(PROXY_AUTH_ENABLED));
     public static final BooleanSetting PROXY_ALLOW_DIRECT_FALLBACK = new BooleanSetting("morphe_proxy_allow_direct_fallback", FALSE, true, parent(PROXY_ENABLED));
 
+    // The profile and its keys are encrypted outside the preferences and are not exported.
+    // Neither is this flag, as it must not turn on without the profile.
+    public static final BooleanSetting WIREGUARD_ENABLED = new BooleanSetting("morphe_wireguard_enabled", FALSE, true, ImportExport.EXCLUDE);
+
     public static final BooleanSetting DISABLE_DRC_AUDIO = new BooleanSetting("morphe_disable_drc_audio_stream", FALSE, true);
     public static final BooleanSetting DISABLE_LOUDNESS_NORMALIZATION = new BooleanSetting("morphe_disable_loudness_normalization", FALSE, true);
     public static final BooleanSetting FORCE_ORIGINAL_AUDIO = new BooleanSetting("morphe_force_original_audio", TRUE, true);

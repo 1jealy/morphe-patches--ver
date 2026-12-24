@@ -37,6 +37,17 @@ dependencies {
     testImplementation(project(":extensions:shared:library"))
 }
 
+// Boundary tests compile the production sources against isolated host stubs.
+// Reading those sources at test runtime must invalidate a cached test result.
+tasks.withType<Test>().configureEach {
+    inputs.files(
+        fileTree("src/main/java/app/morphe/extension/shared/wireguard"),
+        file("src/main/java/app/morphe/extension/shared/patches/NetworkProxyPatch.java"),
+    )
+        .withPropertyName("wireguardBoundarySources")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
 protobuf {
     protoc {
         artifact = libs.protobuf.protoc.get().toString()

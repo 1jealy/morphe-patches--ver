@@ -13,6 +13,7 @@ import androidx.annotation.Nullable;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -456,10 +457,22 @@ public final class LyricsRequests {
         return stringList(object.optJSONArray(key));
     }
 
+    /**
+     * Cronet, which the requests go through with the network proxy, already unzips a response
+     * but leaves the header that says it is zipped.
+     */
+    public static InputStream unzipIfNeeded(InputStream response) throws IOException {
+        final BufferedInputStream buffered = new BufferedInputStream(response);
+        buffered.mark(2);
+        final boolean zipped = buffered.read() == 0x1F && buffered.read() == 0x8B;
+        buffered.reset();
+        return zipped ? new GZIPInputStream(buffered) : buffered;
+    }
+
     static String parseGzipString(HttpURLConnection connection) throws IOException {
         final InputStream raw = connection.getInputStream();
         final InputStream stream = "gzip".equalsIgnoreCase(connection.getContentEncoding())
-                ? new GZIPInputStream(raw) : raw;
+                ? unzipIfNeeded(raw) : raw;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(stream, StandardCharsets.UTF_8))) {
             final StringBuilder sb = new StringBuilder();

@@ -31,9 +31,20 @@ jobs:
       - name: Check string resources
         run: ./gradlew :patches:checkStringResources --no-daemon
 
-      - name: Test the lyrics code
+      - name: Test the lyrics code and the proxy
         timeout-minutes: 30
-        run: ./gradlew :extensions:music:testDebugUnitTest --no-daemon
+        run: ./gradlew :extensions:music:testDebugUnitTest :extensions:shared-youtube:library:testDebugUnitTest --no-daemon
+
+      # Includes a connection between two WireGuard peers over UDP on this machine.
+      - name: Test the WireGuard engine
+        timeout-minutes: 15
+        run: |
+          (cd native/wireguard && GOTOOLCHAIN=go1.26.10 go test ./...)
+          WIREGUARD_JAVA_HOME="$JAVA_HOME" bash scripts/test-wireguard-jni.sh
+
+      - name: Test the WireGuard patch
+        timeout-minutes: 30
+        run: ./gradlew :patches:test --tests '*WireGuard*' --no-daemon
 
       # Must run last: a later JVM task can recreate the same archive without DEX.
       - name: Build patches

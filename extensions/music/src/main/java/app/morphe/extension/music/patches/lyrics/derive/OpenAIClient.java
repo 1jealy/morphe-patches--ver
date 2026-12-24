@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -412,7 +411,7 @@ public final class OpenAIClient {
             return null;
         }
         try {
-            HttpURLConnection conn = (HttpURLConnection) new URL(url).openConnection();
+            HttpURLConnection conn = Requester.openConnection(url);
             try {
                 conn.setRequestMethod("GET");
                 conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -788,7 +787,7 @@ public final class OpenAIClient {
             byte[] payload = chatBody(model, userPrompt, imageJpegBase64, extraBody, effort)
                     .toString().getBytes(StandardCharsets.UTF_8);
 
-            conn = (HttpURLConnection) new URL(chatUrl(baseUrl)).openConnection();
+            conn = Requester.openConnection(chatUrl(baseUrl));
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(readTimeoutMs);

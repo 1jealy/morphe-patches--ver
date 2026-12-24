@@ -127,7 +127,7 @@ public final class AnthropicNativeClient {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(modelsUrl(baseUrl));
-            conn = (HttpURLConnection) url.openConnection();
+            conn = Requester.openConnection(url);
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
@@ -173,7 +173,7 @@ public final class AnthropicNativeClient {
             JSONObject body = buildRequestBody(cleanModel, prompt, imageJpegBase64, effort, includeThinking);
             byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
 
-            conn = (HttpURLConnection) new URL(messagesUrl(baseUrl)).openConnection();
+            conn = Requester.openConnection(messagesUrl(baseUrl));
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(readTimeoutMs);

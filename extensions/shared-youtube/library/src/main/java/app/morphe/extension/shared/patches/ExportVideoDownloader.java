@@ -29,7 +29,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.RandomAccessFile;
 import java.net.HttpURLConnection;
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -52,6 +51,7 @@ import app.morphe.extension.shared.innertube.PlayerResponseOuterClass.VideoDetai
 import app.morphe.extension.shared.patches.OfflineVideoExporter.ExportCanceledException;
 import app.morphe.extension.shared.patches.OfflineVideoExporter.ExportNotification;
 import app.morphe.extension.shared.patches.OfflineVideoExporter.ExportResult;
+import app.morphe.extension.shared.requests.Requester;
 import app.morphe.extension.shared.settings.SharedYouTubeSettings;
 import app.morphe.extension.shared.spoof.requests.StreamingDataRequest;
 import app.morphe.extension.shared.ui.ChoiceGroup;
@@ -826,7 +826,7 @@ public final class ExportVideoDownloader {
         }
         HttpURLConnection connection = null;
         try {
-            connection = (HttpURLConnection) new URL(url).openConnection();
+            connection = Requester.openConnection(url);
             connection.setConnectTimeout(HTTP_TIMEOUT_MILLISECONDS);
             connection.setReadTimeout(HTTP_TIMEOUT_MILLISECONDS);
             final int code = connection.getResponseCode();
@@ -876,7 +876,7 @@ public final class ExportVideoDownloader {
                 final long chunkEnd = Math.min(length, position + CHUNK_BYTES) - 1;
                 HttpURLConnection connection = null;
                 try {
-                    connection = (HttpURLConnection) new URL(stream.url).openConnection();
+                    connection = Requester.openConnection(stream.url);
                     connection.setConnectTimeout(HTTP_TIMEOUT_MILLISECONDS);
                     connection.setReadTimeout(HTTP_TIMEOUT_MILLISECONDS);
                     connection.setRequestProperty("User-Agent", userAgent);

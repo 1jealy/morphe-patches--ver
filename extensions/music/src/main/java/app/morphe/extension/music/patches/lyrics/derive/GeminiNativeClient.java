@@ -130,7 +130,7 @@ public final class GeminiNativeClient {
         HttpURLConnection conn = null;
         try {
             URL url = new URL(modelsUrl(baseUrl));
-            conn = (HttpURLConnection) url.openConnection();
+            conn = Requester.openConnection(url);
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);
@@ -228,7 +228,7 @@ public final class GeminiNativeClient {
             JSONObject body = buildRequestBody(cleanModel, prompt, imageJpegBase64, effort, includeThinking);
             byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
 
-            conn = (HttpURLConnection) new URL(generateContentUrl(baseUrl, cleanModel)).openConnection();
+            conn = Requester.openConnection(generateContentUrl(baseUrl, cleanModel));
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(readTimeoutMs);

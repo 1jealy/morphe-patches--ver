@@ -34,7 +34,6 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.zip.GZIPInputStream;
 
 import app.morphe.extension.music.patches.lyrics.LyricsAvailability;
 import app.morphe.extension.music.patches.lyrics.model.Lyrics;
@@ -43,12 +42,14 @@ import app.morphe.extension.music.patches.lyrics.model.TrackInfo;
 import app.morphe.extension.music.patches.lyrics.romanizers.JapaneseWordAnalyzer;
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiDictStore;
 import app.morphe.extension.music.patches.lyrics.romanizers.KuromojiTokenizer;
+import app.morphe.extension.music.patches.lyrics.requests.LyricsRequests;
 import app.morphe.extension.music.patches.lyrics.romanizers.ScriptDetector;
 import app.morphe.extension.music.patches.lyrics.storage.WebLookupMisses;
 import app.morphe.extension.music.patches.lyrics.study.StudyConnection.Allowance;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.requests.Requester;
 
 /**
  * Looks for the Korean reading and translation of the playing song while the lyrics are open, and
@@ -354,7 +355,7 @@ public final class WebLyricsLookup {
             if (Thread.currentThread().isInterrupted() || allowance.isUsedUp() || !HangulReadingEngine.isAllowed(url)) {
                 throw new IOException("Not requested");
             }
-            final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+            final HttpURLConnection connection = Requester.openConnection(url);
             try {
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(TIMEOUT_MS);
@@ -421,7 +422,7 @@ public final class WebLyricsLookup {
             }
         };
         try (InputStream in = "gzip".equalsIgnoreCase(connection.getContentEncoding())
-                ? new GZIPInputStream(received) : received) {
+                ? LyricsRequests.unzipIfNeeded(received) : received) {
             final ByteArrayOutputStream out = new ByteArrayOutputStream();
             final byte[] buffer = new byte[8192];
             int count;

@@ -86,6 +86,15 @@ public class StudyConnectionTest {
         assertFalse(allowance.wasLimited());
     }
 
+    /** Cronet unzips a page but keeps the header that says it is zipped. */
+    @Test
+    public void unzippedPageWithZippedHeaderIsRead() throws IOException {
+        for (String text : new String[]{"<p>가사</p>", "a", ""}) {
+            final byte[] body = text.getBytes(StandardCharsets.UTF_8);
+            assertEquals(text, WebLyricsLookup.read(page(body, true, true), new Allowance(true, 0)));
+        }
+    }
+
     @Test
     public void largePagesAreNotReceivedOnMobileData() throws IOException {
         final byte[] body = new byte[600_000];

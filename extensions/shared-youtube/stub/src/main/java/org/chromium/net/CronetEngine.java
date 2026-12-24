@@ -14,5 +14,8 @@ public abstract class CronetEngine {
     public abstract static class Builder {
         @SuppressWarnings("UnusedReturnValue")
         public abstract Builder setProxyOptions(ProxyOptions proxyOptions);
+
+        @SuppressWarnings("UnusedReturnValue")
+        public abstract Builder enableQuic(boolean value);
     }
 }

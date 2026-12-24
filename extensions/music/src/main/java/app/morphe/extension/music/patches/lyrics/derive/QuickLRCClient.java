@@ -58,7 +58,7 @@ public final class QuickLRCClient {
             KeyCheck result;
             HttpURLConnection conn = null;
             try {
-                conn = (HttpURLConnection) new URL(ENDPOINT).openConnection();
+                conn = Requester.openConnection(ENDPOINT);
                 conn.setRequestMethod("POST");
                 conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
                 conn.setReadTimeout(READ_TIMEOUT_MS);
@@ -209,7 +209,7 @@ public final class QuickLRCClient {
     private static Attempt sendOnce(String url, String json, String apiKey) throws IOException {
         HttpURLConnection conn = null;
         try {
-            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn = Requester.openConnection(url);
             conn.setRequestMethod("POST");
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);
             conn.setReadTimeout(READ_TIMEOUT_MS);

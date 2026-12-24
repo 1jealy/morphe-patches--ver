@@ -75,7 +75,8 @@ class LicensesDialog extends AboutWebViewDialog {
             new License("rime-cantonese", LicenseContent.RIME_CANTONESE),
             new License("SudachiDict", List.of(LicenseContent.SUDACHI_NOTICE, LicenseContent.APACHE_2)),
             new License("Tabler Icons", LicenseContent.TABLER_ICONS),
-            new License("Unicode Han Database", List.of(LicenseContent.UNIHAN_NOTICE, LicenseContent.UNICODE_3))
+            new License("Unicode Han Database", List.of(LicenseContent.UNIHAN_NOTICE, LicenseContent.UNICODE_3)),
+            new License("WireGuard proxy", List.of(LicenseContent.WIREGUARD_NOTICE, LicenseContent.GPL_3))
     );
 
     record License(String name, List<LicenseContent> staticContent) {
@@ -1063,6 +1064,21 @@ class LicensesDialog extends AboutWebViewDialog {
                 HangulReadings.kt and HangulReadingRetry.kt. It was changed to use the dictionary
                 and page reader of this app, to take translations along with the readings, to ask
                 for fewer pages, and to leave a site alone once it refuses a request.
+                """);
+
+        static final LicenseContent WIREGUARD_NOTICE = new LicenseContent("NOTICE", """
+                WireGuard proxy of morphe-wireguard-patches
+                https://github.com/seo-rii/morphe-wireguard-patches
+
+                Distributed under the GNU General Public License, version 3, with the additional terms of
+                the NOTICE file of Morphe. It was changed to accept a server given by name, to name an
+                OpenVPN file as such, to check the connection, to turn itself off if it can not be set up,
+                and in its texts.
+
+                It includes wireguard-go, gVisor and the Go runtime. Their licenses are shown under
+                Open source licenses in the settings of the WireGuard proxy.
+
+                WireGuard is a registered trademark of Jason A. Donenfeld.
                 """);
 
         static final LicenseContent STUDY_DATA_NOTICE = new LicenseContent("NOTICE", """
