@@ -30,6 +30,22 @@ func TestValidateSupportedConfig(t *testing.T) {
 	}
 }
 
+func TestMTUFitsMobileNetworksByDefault(t *testing.T) {
+	for text, want := range map[string]int{
+		fixtureConfig(): 1280,
+		strings.Replace(fixtureConfig(), "[Peer]", "MTU = 1420\n[Peer]", 1): 1420,
+	} {
+		c, err := parseConfig(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.mtu != want {
+			t.Fatalf("mtu = %d, want %d", c.mtu, want)
+		}
+		c.clearKeys()
+	}
+}
+
 func TestValidateStandardKeepaliveOff(t *testing.T) {
 	for _, value := range []string{"off", "OFF", "OfF", "0"} {
 		t.Run(value, func(t *testing.T) {

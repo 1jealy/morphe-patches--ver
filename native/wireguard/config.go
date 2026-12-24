@@ -22,6 +22,7 @@ const (
 	maxAddresses   = 8
 	maxDNS         = 8
 	maxRoutes      = 256
+	defaultMTU     = 1280
 )
 
 // ConfigError contains a stable localization code and a value-free diagnostic.
@@ -64,7 +65,9 @@ func parseConfig(text string) (_ *config, resultErr error) {
 		return nil, invalid("invalid_text", "Configuration must be valid UTF-8 text of at most 64 KiB.")
 	}
 	text = strings.TrimPrefix(text, "\ufeff")
-	c := &config{mtu: 1420}
+	// The default of the WireGuard app for Android. Packets of 1420 bytes grow to 1480 in the
+	// tunnel, more than some mobile networks carry, and the lost ones make the music stop.
+	c := &config{mtu: defaultMTU}
 	defer func() {
 		if resultErr != nil {
 			c.clearKeys()

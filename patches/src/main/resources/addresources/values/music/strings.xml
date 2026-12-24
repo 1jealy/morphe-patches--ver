@@ -1904,4 +1904,16 @@ Storage
     <string name="morphe_music_ask_music_save">Save</string>
     <string name="morphe_music_ask_music_saved">Saved %s and copied it as M3U</string>
     <string name="morphe_music_ask_music_replace_message">Replace %s with another song</string>
+    <string name="morphe_music_data_saver_screen_title">Data saver</string>
+    <string name="morphe_music_data_saver_screen_summary">Keeps a slow connection free for the music</string>
+    <string name="morphe_music_data_saver_title">Save data</string>
+    <string name="morphe_music_data_saver_entry_metered">On mobile data</string>
+    <string name="morphe_music_data_saver_entry_always">Always</string>
+    <string name="morphe_music_data_saver_entry_off">Off</string>
+    <string name="morphe_music_data_saver_audio_quality_title">Audio quality while saving</string>
+    <string name="morphe_music_data_saver_audio_quality_entry_low">Low (about 50 to 70 kbps)</string>
+    <string name="morphe_music_data_saver_audio_quality_entry_normal">Normal (about 130 kbps)</string>
+    <string name="morphe_music_data_saver_audio_quality_entry_app">As set in YouTube Music</string>
+    <string name="morphe_music_data_saver_about_title">What it does</string>
+    <string name="morphe_music_data_saver_about_summary">• Songs play in the chosen quality, music videos in 240p unless you set a default quality\n• Lyrics load once the song plays, from fewer places at once, so they can appear a few seconds later\n• Lyrics of the next song and web lookups wait until the song has loaded\n• Animated covers are not downloaded</string>
 </resources>

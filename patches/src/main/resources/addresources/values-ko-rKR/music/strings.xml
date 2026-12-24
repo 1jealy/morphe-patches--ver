@@ -1817,4 +1817,16 @@ LOGIN_INFO"</string>
   <string name="morphe_music_ask_music_save">저장하기</string>
   <string name="morphe_music_ask_music_saved">%s 저장 및 M3U로 복사 완료</string>
   <string name="morphe_music_ask_music_replace_message">%s을(를) 다른 곡으로 교체</string>
+  <string name="morphe_music_data_saver_screen_title">데이터 절약</string>
+  <string name="morphe_music_data_saver_screen_summary">느린 연결에서 음악 재생을 먼저 처리합니다</string>
+  <string name="morphe_music_data_saver_title">데이터 절약 사용</string>
+  <string name="morphe_music_data_saver_entry_metered">모바일 데이터일 때</string>
+  <string name="morphe_music_data_saver_entry_always">항상</string>
+  <string name="morphe_music_data_saver_entry_off">끄기</string>
+  <string name="morphe_music_data_saver_audio_quality_title">절약 중 음질</string>
+  <string name="morphe_music_data_saver_audio_quality_entry_low">낮음 (약 50~70kbps)</string>
+  <string name="morphe_music_data_saver_audio_quality_entry_normal">보통 (약 130kbps)</string>
+  <string name="morphe_music_data_saver_audio_quality_entry_app">유튜브 뮤직 설정대로</string>
+  <string name="morphe_music_data_saver_about_title">달라지는 점</string>
+  <string name="morphe_music_data_saver_about_summary">• 노래는 선택한 음질로, 뮤직비디오는 기본 화질을 정하지 않았다면 240p로 재생\n• 가사는 노래가 시작된 뒤 적은 곳에서만 가져와서 몇 초 늦게 나올 수 있음\n• 다음 곡 가사와 웹 번역·발음 검색은 노래를 다 받은 뒤 시작\n• 움직이는 앨범 표지는 내려받지 않음</string>
 </resources>

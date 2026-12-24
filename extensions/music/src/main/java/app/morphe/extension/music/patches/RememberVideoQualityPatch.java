@@ -85,7 +85,10 @@ public final class RememberVideoQualityPatch {
         IntegerSetting setting = Utils.getNetworkType() == Utils.NetworkType.MOBILE
                 ? Settings.VIDEO_QUALITY_DEFAULT_MOBILE
                 : Settings.VIDEO_QUALITY_DEFAULT_WIFI;
-        return setting.get();
+        final int resolution = setting.get();
+        return resolution == AUTOMATIC_VIDEO_QUALITY_VALUE
+                ? DataSaverPatch.automaticVideoResolution(AUTOMATIC_VIDEO_QUALITY_VALUE)
+                : resolution;
     }
 
     /**

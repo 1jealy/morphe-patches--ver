@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.music.patches.lyrics.requests.SpotifyProvider;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
@@ -609,6 +610,10 @@ public final class AnimatedArtworkPatch {
                 Logger.printDebug(() -> "Could not update the modified time of: " + file);
             }
             return file;
+        }
+        if (DataSaverPatch.isActive()) {
+            // The videos are as large as several songs.
+            return null;
         }
 
         List<String> variantUrls;

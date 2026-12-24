@@ -208,10 +208,23 @@ public class ReturnYouTubeDislike {
      * @return the replacement span containing dislikes, or the original span if RYD is not available.
      */
     public Spanned getDislikesSpanForRegularVideo(Spanned original) {
+        return getDislikesSpanForRegularVideo(original, MAX_MILLISECONDS_TO_BLOCK_UI_WAITING_FOR_FETCH);
+    }
+
+    /**
+     * @param maxTimeToWait How long the interface may wait for the fetch.
+     * @return the replacement span containing dislikes, or the original span if RYD is not available.
+     */
+    public Spanned getDislikesSpanForRegularVideo(Spanned original, long maxTimeToWait) {
         try {
             // Waits without the lock, because the main thread takes it to draw the buttons and to vote.
-            RYDVoteData votingData = getFetchData(MAX_MILLISECONDS_TO_BLOCK_UI_WAITING_FOR_FETCH);
+            RYDVoteData votingData = getFetchData(maxTimeToWait);
             if (votingData == null) {
+                if (!fetchCompleted() && maxTimeToWait < MAX_MILLISECONDS_TO_BLOCK_UI_WAITING_FOR_FETCH) {
+                    // Not a failure, the fetch was only not waited for.
+                    Logger.printDebug(() -> "Dislikes are still loading: " + videoId);
+                    return original;
+                }
                 // Method automatically prevents showing multiple toasts if the connection failed.
                 // This call is needed here in case the api call did succeed but took too long.
                 ReturnYouTubeDislikeAPI.handleConnectionError(

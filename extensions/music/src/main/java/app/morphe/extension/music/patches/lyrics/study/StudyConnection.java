@@ -11,14 +11,14 @@ package app.morphe.extension.music.patches.lyrics.study;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.net.ConnectivityManager;
 import android.net.TrafficStats;
 import android.os.Process;
 
 import androidx.annotation.Nullable;
 
-import app.morphe.extension.shared.Logger;
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.requests.MeteredConnection;
 
 /**
  * Keeps the automatic lookup of pages from using up mobile data. Pages of a wiki can be larger than
@@ -27,6 +27,8 @@ import app.morphe.extension.shared.Utils;
 public final class StudyConnection {
 
     static final long MOBILE_SONG_BYTES = 500_000;
+    /** About five seconds of a connection of 400 kbps. */
+    static final long SLOW_SONG_BYTES = 250_000;
     static final long MOBILE_DAY_BYTES = 10_000_000;
     static final long WIFI_SONG_BYTES = 3_000_000;
 
@@ -45,8 +47,14 @@ public final class StudyConnection {
         private boolean limited;
 
         Allowance(boolean mobile, long usedToday) {
+            this(mobile, usedToday, false);
+        }
+
+        /** @param saving Whether the connection is slow, and needed for the song. */
+        Allowance(boolean mobile, long usedToday, boolean saving) {
             this.mobile = mobile;
-            left = mobile ? Math.max(0, Math.min(MOBILE_SONG_BYTES, MOBILE_DAY_BYTES - usedToday)) : WIFI_SONG_BYTES;
+            final long song = saving ? SLOW_SONG_BYTES : mobile ? MOBILE_SONG_BYTES : WIFI_SONG_BYTES;
+            left = mobile ? Math.max(0, Math.min(song, MOBILE_DAY_BYTES - usedToday)) : song;
         }
 
         boolean isUsedUp() {
@@ -80,20 +88,13 @@ public final class StudyConnection {
 
     /** Whether the connection is one that data is paid for, such as the mobile network or a hotspot. */
     public static boolean isMetered() {
-        try {
-            final ConnectivityManager manager = (ConnectivityManager)
-                    Utils.getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
-            return manager == null || manager.isActiveNetworkMetered();
-        } catch (RuntimeException ex) {
-            Logger.printInfo(() -> "Could not tell the kind of connection", ex);
-            return true;
-        }
+        return MeteredConnection.isMetered();
     }
 
     static Allowance allowance() {
         final SharedPreferences preferences = preferences();
         return new Allowance(isMetered(), preferences == null || preferences.getLong(DAY, 0) != ReviewSchedule.today()
-                ? 0 : preferences.getLong(DAY_BYTES, 0));
+                ? 0 : preferences.getLong(DAY_BYTES, 0), DataSaverPatch.isActive());
     }
 
     /** Adds what a lookup received to the counts. */

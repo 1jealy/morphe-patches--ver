@@ -20,6 +20,7 @@ import java.io.FileNotFoundException;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.lang.ref.WeakReference;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -34,7 +35,9 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.BooleanSupplier;
 
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.music.patches.lyrics.LyricsAvailability;
 import app.morphe.extension.music.patches.lyrics.model.Lyrics;
 import app.morphe.extension.music.patches.lyrics.model.LyricsLine;
@@ -75,6 +78,11 @@ public final class WebLyricsLookup {
     private static final int TIMEOUT_MS = 6500;
     /** Songs that are skipped right away are not looked up at all. */
     private static final int START_DELAY_MS = 2000;
+    /** How long a lookup waits for the song on a slow connection, and then for each page. */
+    private static final long FREE_LOOKUP_MS = 90_000;
+    private static final long FREE_PAGE_MS = 20_000;
+    /** A lookup that is no longer needed is interrupted instead. */
+    private static final BooleanSupplier NEVER = () -> false;
     private static final int MAX_PAGE_BYTES = 3_000_000;
     private static final int MAX_REDIRECTS = 3;
     private static final int MAX_REMEMBERED_MISSES = 200;
@@ -134,6 +142,12 @@ public final class WebLyricsLookup {
         final boolean canAutoApply = !WebLyricsStore.exists(track);
         final Set<String> refusing = refusingSites();
         final boolean metered = StudyConnection.isMetered();
+        if (running != null) {
+            // It can be waiting for the song, and the user would wait for it.
+            running.cancel(true);
+            running = null;
+            runningKey = null;
+        }
         return executor.submit(() -> {
             final int refusingBefore = refusing.size();
             // User-triggered searches use the Wi-Fi song budget while still counting received bytes.
@@ -256,6 +270,9 @@ public final class WebLyricsLookup {
         final Allowance allowance = StudyConnection.allowance();
         try {
             Thread.sleep(START_DELAY_MS);
+            if (!DataSaverPatch.awaitFreeConnection("the web lookup", FREE_LOOKUP_MS, NEVER)) {
+                throw new InterruptedIOException("No time for the lookup");
+            }
             final KuromojiTokenizer tokenizer = KuromojiDictStore.tokenizer();
             final List<String> sounds = new ArrayList<>(lines.size());
             for (String line : lines) {
@@ -263,7 +280,13 @@ public final class WebLyricsLookup {
             }
             final HangulReadingEngine.Found found = new HangulReadingEngine(tokenizer).resolve(
                     track.title(), track.artist(), lines, sounds, minimum, refusing,
-                    address -> fetch(address, allowance));
+                    address -> {
+                        if (!keptPages.containsKey(address)
+                                && !DataSaverPatch.awaitFreeConnection("a page", FREE_PAGE_MS, NEVER)) {
+                            throw new InterruptedIOException("No time for the page");
+                        }
+                        return fetch(address, allowance);
+                    });
             if (found != null && !found.used()) {
                 suggestion = found.url();
             } else if (found != null) {

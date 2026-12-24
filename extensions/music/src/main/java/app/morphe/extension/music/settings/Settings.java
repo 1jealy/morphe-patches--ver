@@ -23,6 +23,7 @@ import app.morphe.extension.music.patches.CrossfadePatch.CrossfadeAvailability;
 import app.morphe.extension.music.patches.CrossfadePatch.FadeCurve;
 import app.morphe.extension.music.patches.CrossfadePatch.PauseFadeDuration;
 import app.morphe.extension.music.patches.CrossfadePatch.SeekCrossfadeDuration;
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.music.patches.PlaylistTrackTapPatch.TapAction;
 import app.morphe.extension.music.patches.animatedartwork.AnimatedArtworkPatch.ArtworkSource;
 import app.morphe.extension.music.patches.lyrics.derive.AiProtocol;
@@ -469,6 +470,8 @@ public class Settings extends SharedYouTubeSettings {
     }
 
     // Miscellaneous
+    public static final EnumSetting<DataSaverPatch.Mode> DATA_SAVER = new EnumSetting<>("morphe_music_data_saver", DataSaverPatch.Mode.METERED);
+    public static final EnumSetting<DataSaverPatch.AudioQuality> DATA_SAVER_AUDIO_QUALITY = new EnumSetting<>("morphe_music_data_saver_audio_quality", DataSaverPatch.AudioQuality.LOW);
     public static final EnumSetting<ClientType> SPOOF_VIDEO_STREAMS_CLIENT_TYPE = new EnumSetting<>("morphe_spoof_video_streams_client_type", ClientType.TV_SABR, true, parent(SPOOF_VIDEO_STREAMS));
     public static final BooleanSetting PLAY_ALBUMS_SONGS = new BooleanSetting("morphe_music_play_album_songs", FALSE, true);
 

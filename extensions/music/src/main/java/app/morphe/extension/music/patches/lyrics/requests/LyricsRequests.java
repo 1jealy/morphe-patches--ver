@@ -37,6 +37,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
 
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.music.patches.lyrics.model.Lyrics;
 import app.morphe.extension.music.patches.lyrics.model.LyricsFilterDefaults;
 import app.morphe.extension.music.patches.lyrics.model.LyricsLine;
@@ -319,8 +320,8 @@ public final class LyricsRequests {
         }
         HttpURLConnection connection = Requester.openConnection(url);
         connection.setRequestMethod("GET");
-        connection.setConnectTimeout(CONNECT_TIMEOUT_MILLISECONDS);
-        connection.setReadTimeout(READ_TIMEOUT_MILLISECONDS);
+        connection.setConnectTimeout(DataSaverPatch.timeout(CONNECT_TIMEOUT_MILLISECONDS));
+        connection.setReadTimeout(DataSaverPatch.timeout(READ_TIMEOUT_MILLISECONDS));
         connection.setRequestProperty("User-Agent", userAgent());
         return connection;
     }
@@ -382,8 +383,8 @@ public final class LyricsRequests {
         }
         HttpURLConnection connection = Requester.openConnection(url);
         connection.setRequestMethod("POST");
-        connection.setConnectTimeout(CONNECT_TIMEOUT_MILLISECONDS);
-        connection.setReadTimeout(READ_TIMEOUT_MILLISECONDS);
+        connection.setConnectTimeout(DataSaverPatch.timeout(CONNECT_TIMEOUT_MILLISECONDS));
+        connection.setReadTimeout(DataSaverPatch.timeout(READ_TIMEOUT_MILLISECONDS));
         connection.setRequestProperty("User-Agent", userAgent());
         connection.setRequestProperty("Content-Type", contentType);
         if (headers != null) {

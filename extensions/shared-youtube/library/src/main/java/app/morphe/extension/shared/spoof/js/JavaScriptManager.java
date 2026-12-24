@@ -42,6 +42,7 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.innertube.PlayerResponseOuterClass.Format;
 import app.morphe.extension.shared.innertube.PlayerResponseOuterClass.StreamingData;
+import app.morphe.extension.shared.requests.MeteredConnection;
 import app.morphe.extension.shared.requests.Requester;
 import app.morphe.extension.shared.settings.BaseSettings;
 import app.morphe.extension.shared.settings.LongSetting;
@@ -123,6 +124,11 @@ public final class JavaScriptManager {
      * Downloaded player JavaScript is saved in the cache directory and remains valid for approximately 7 days.
      */
     private static final long PLAYER_JS_CACHE_EXPIRATION_MILLISECONDS = 7 * 24 * 60 * 60 * 1000L; // 7 days.
+    /**
+     * On a connection that data is paid for, the saved player JavaScript is used for longer.
+     * It is about 1MB to receive, which takes 20 seconds at 400 kbps, and no video plays before it is there.
+     */
+    private static final long PLAYER_JS_METERED_CACHE_EXPIRATION_MILLISECONDS = 21 * 24 * 60 * 60 * 1000L; // 21 days.
     /**
      * User-agent of the Mobile client.
      */
@@ -341,6 +347,12 @@ public final class JavaScriptManager {
         return false;
     }
 
+    private static long getPlayerJsCacheExpiration() {
+        return MeteredConnection.isMetered()
+                ? PLAYER_JS_METERED_CACHE_EXPIRATION_MILLISECONDS
+                : PLAYER_JS_CACHE_EXPIRATION_MILLISECONDS;
+    }
+
     @Nullable
     private static String getPlayerJs() {
         synchronized (PLAYER_JS_LOCK) {
@@ -357,9 +369,9 @@ public final class JavaScriptManager {
                 String cacheFileName = cacheFile.getName();
                 long currentTime = System.currentTimeMillis();
 
-                // There is a player JavaScript saved in the cache, and it was saved within 7 days.
+                // There is a player JavaScript saved in the cache, and it has not expired.
                 // Use the player JavaScript saved in the cache.
-                if (cacheFile.exists() && (currentTime - cacheFile.lastModified()) < PLAYER_JS_CACHE_EXPIRATION_MILLISECONDS) {
+                if (cacheFile.exists() && (currentTime - cacheFile.lastModified()) < getPlayerJsCacheExpiration()) {
                     String cachedData = readFromFile(cacheFile);
                     if (isNotEmpty(cachedData)) {
                         Logger.printDebug(() -> "Player js cache found: " + cacheFileName);
@@ -393,7 +405,7 @@ public final class JavaScriptManager {
             long lastSavedTime = PLAYER_JS_SAVED_MILLISECONDS.get();
 
             if (!PLAYER_JS_HASH.get().isEmpty()
-                    && currentTime - lastSavedTime < PLAYER_JS_CACHE_EXPIRATION_MILLISECONDS) {
+                    && currentTime - lastSavedTime < getPlayerJsCacheExpiration()) {
                 // There is a hash saved in the settings and it was saved within 7 days.
                 // Use the hash saved in the settings.
                 cachedPlayerJsHash = PLAYER_JS_HASH.get();

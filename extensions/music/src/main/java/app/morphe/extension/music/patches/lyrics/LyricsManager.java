@@ -33,13 +33,16 @@ import java.util.concurrent.ExecutorCompletionService;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import app.morphe.extension.assistant.LyricsEmbeddingBridge;
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.music.patches.lyrics.derive.SectionDetector;
 import app.morphe.extension.music.patches.lyrics.model.Lyrics;
 import app.morphe.extension.music.patches.lyrics.model.LyricsBracketSplitter;
@@ -90,6 +93,7 @@ public final class LyricsManager {
     /** Lyrics ending before 15% of the track are taken as cut off. */
     private static final long MIN_COMPLETE_MS_PER_SECOND = 150;
     private static final int FIRST_PAINT_HOLD_MS = 800;
+    private static final int CANDIDATES_TIMEOUT_SECONDS = 5;
     private final ExecutorService lookupExecutor = Executors.newFixedThreadPool(8);
     private final ExecutorService fetchExecutor = Executors.newFixedThreadPool(16);
     private final Set<Future<?>> activeFetches = ConcurrentHashMap.newKeySet();
@@ -266,6 +270,32 @@ public final class LyricsManager {
             activeFetches.remove(future);
         }
         return future;
+    }
+
+    /** What limits the requests of a lookup on a slow connection, or null if nothing does. */
+    @Nullable
+    private static Semaphore requestTurns() {
+        final int atOnce = DataSaverPatch.lyricsRequestsAtOnce();
+        return atOnce > 0 ? new Semaphore(atOnce, true) : null;
+    }
+
+    /** Fetches once it is the turn of the fetch, and not at all if the track changed by then. */
+    @Nullable
+    private <T> T fetchInTurn(int id, @Nullable Semaphore turns, Callable<T> fetch) throws Exception {
+        if (turns == null) {
+            return fetch.call();
+        }
+        try {
+            turns.acquire();
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+        try {
+            return id == requestId.get() ? fetch.call() : null;
+        } finally {
+            turns.release();
+        }
     }
 
     private void cancelPendingFetches() {
@@ -737,6 +767,7 @@ public final class LyricsManager {
         if (playbackState == null) {
             return;
         }
+        DataSaverPatch.onPlaybackState(playbackState.getState());
         applyPlaybackState(
                 playbackState.getState(),
                 playbackState.getPosition(),
@@ -1088,15 +1119,17 @@ public final class LyricsManager {
         CompletionService<List<Lyrics.ScoredLyrics>> cs =
                 new ExecutorCompletionService<>(fetchExecutor);
         List<Future<List<Lyrics.ScoredLyrics>>> futures = new ArrayList<>();
+        final Semaphore turns = requestTurns();
+        final int timeoutSeconds = CANDIDATES_TIMEOUT_SECONDS * DataSaverPatch.lyricsTimeFactor();
         for (LyricsProvider provider : providers) {
             if (!provider.hasCandidates()) {
                 continue;
             }
             futures.add(submitFetch(id, cs, () -> {
                 try {
-                    return search
+                    return fetchInTurn(id, turns, () -> search
                             ? provider.fetchCandidatesBySearch(candidateTrack)
-                            : provider.fetchCandidates(candidateTrack);
+                            : provider.fetchCandidates(candidateTrack));
                 } catch (Exception ex) {
                     Logger.printDebug(() -> "Phase 2 fetch failed: " + provider.name(), ex);
                     return null;
@@ -1111,7 +1144,7 @@ public final class LyricsManager {
             }
             Future<List<Lyrics.ScoredLyrics>> f;
             try {
-                f = cs.poll(5, TimeUnit.SECONDS);
+                f = cs.poll(timeoutSeconds, TimeUnit.SECONDS);
             } catch (InterruptedException ex) {
                 Logger.printDebug(() -> "Interrupted polling candidate futures", ex);
                 Thread.currentThread().interrupt();
@@ -1816,6 +1849,19 @@ public final class LyricsManager {
             return;
         }
 
+        if (queryTrack == null && DataSaverPatch.isActive()) {
+            if (cachedFallback != null) {
+                publishFromLookup(id, cachedFallback);
+            }
+            if (cachedFallback != null || suppressed) {
+                // Better timed lyrics are looked for once there is a connection for it.
+                return;
+            }
+        }
+        if (!DataSaverPatch.awaitSongStart(() -> id != requestId.get())) {
+            return;
+        }
+
         boolean[] failed = {false};
         Lyrics result;
 
@@ -2047,16 +2093,27 @@ public final class LyricsManager {
         return new Tiers(originalTier, derivedTier);
     }
 
+    /** Test seam. */
+    LookupResult fetchForTest(TrackInfo track, List<LyricsProvider> providers) {
+        final Tiers tiers = buildTiers(track, null, false);
+        return fetchFromProviders(requestId.get(), tiers.original(), tiers.derived(),
+                new boolean[1], providers, false);
+    }
+
     private LookupResult fetchFromProviders(int id, List<VariantQuery> originalTier,
                                             List<VariantQuery> derivedTier,
                                             boolean[] failed,
                                             List<LyricsProvider> providers,
                                             boolean exhaustive) {
         final boolean wordSync = Settings.LYRICS_WORD_SYNC.get();
+        // All of the requests at once would take a slow connection away from the song.
+        final Semaphore turns = requestTurns();
+        final boolean saving = turns != null && !exhaustive;
+        final long timeFactor = DataSaverPatch.lyricsTimeFactor();
         final long start = SystemClock.uptimeMillis();
-        final long stage1Deadline = start + 2_000;
-        final long stage2Deadline = start + 4_000;
-        final long stage3Deadline = start + 9_000;
+        final long stage1Deadline = start + 2_000 * timeFactor;
+        final long stage2Deadline = start + 4_000 * timeFactor;
+        final long stage3Deadline = start + 9_000 * timeFactor;
 
         List<LyricsProvider> nonBlind = new ArrayList<>(providers.size());
         List<LyricsProvider> blind = new ArrayList<>();
@@ -2074,6 +2131,8 @@ public final class LyricsManager {
 
         CompletionService<ProviderFetch> cs = new ExecutorCompletionService<>(fetchExecutor);
         List<Future<ProviderFetch>> futures = new ArrayList<>();
+        // The provider of each of the futures.
+        List<String> futureProviders = new ArrayList<>();
         Set<String> providersWithResults = ConcurrentHashMap.newKeySet();
         Set<String> providersFailed = ConcurrentHashMap.newKeySet();
         Set<String> providersAttempted = ConcurrentHashMap.newKeySet();
@@ -2082,49 +2141,59 @@ public final class LyricsManager {
         List<ScoredCandidate> scoreCandidates = new ArrayList<>();
         final DisplayState display = new DisplayState(wordSync, exhaustive);
 
+        final BiConsumer<LyricsProvider, VariantQuery> ask = (provider, vq) -> {
+            futureProviders.add(provider.name());
+            futures.add(submitFetch(id, cs, () -> fetchInTurn(id, turns, () -> fetchOne(provider, vq,
+                    providersAttempted, providersWithResults, providersFailed, threadFailed))));
+        };
+
         for (VariantQuery vq : originalTier) {
             for (LyricsProvider provider : stage1Providers) {
-                futures.add(submitFetch(id, cs, () -> fetchOne(provider, vq, providersAttempted,
-                        providersWithResults, providersFailed, threadFailed)));
+                ask.accept(provider, vq);
             }
         }
 
         int completed = 0;
         boolean stage2Submitted = false;
         boolean stage3Submitted = false;
-        long endgameAt = start + 5_000;
+        long endgameAt = start + 5_000 * timeFactor;
 
         completed = pollStage(id, cs, futures, completed, stage1Deadline, display, scoreCandidates,
                 endgameAt, true);
+
+        if (saving && display.bestFallback != null && LyricsRequests.syncRank(display.bestFallback) >= 1) {
+            // Timed by the line is good enough to not ask all of the others for the words.
+            display.windowClosed = true;
+        }
 
         if (id == requestId.get() && !display.windowClosed && !stage2Providers.isEmpty()) {
             stage2Submitted = true;
             for (VariantQuery vq : originalTier) {
                 for (LyricsProvider provider : stage2Providers) {
-                    futures.add(submitFetch(id, cs, () -> fetchOne(provider, vq, providersAttempted,
-                            providersWithResults, providersFailed, threadFailed)));
+                    ask.accept(provider, vq);
                 }
             }
             completed = pollStage(id, cs, futures, completed, stage2Deadline, display,
                     scoreCandidates, endgameAt, true);
         }
 
+        if (saving && display.bestFallback != null) {
+            display.windowClosed = true;
+        }
+
         if (id == requestId.get() && !display.windowClosed) {
             stage3Submitted = true;
             for (VariantQuery vq : derivedTier) {
                 for (LyricsProvider provider : nonBlind) {
-                    futures.add(submitFetch(id, cs, () -> fetchOne(provider, vq, providersAttempted,
-                            providersWithResults, providersFailed, threadFailed)));
+                    ask.accept(provider, vq);
                 }
                 for (LyricsProvider provider : blind) {
-                    futures.add(submitFetch(id, cs, () -> fetchOne(provider, vq, providersAttempted,
-                            providersWithResults, providersFailed, threadFailed)));
+                    ask.accept(provider, vq);
                 }
             }
             for (VariantQuery vq : originalTier) {
                 for (LyricsProvider provider : blind) {
-                    futures.add(submitFetch(id, cs, () -> fetchOne(provider, vq, providersAttempted,
-                            providersWithResults, providersFailed, threadFailed)));
+                    ask.accept(provider, vq);
                 }
             }
             completed = pollStage(id, cs, futures, completed, stage3Deadline, display,
@@ -2142,6 +2211,12 @@ public final class LyricsManager {
         }
 
         failed[0] = threadFailed.get();
+        // No answer in time is not the same as having no lyrics, which would be remembered.
+        for (int i = 0; i < futures.size(); i++) {
+            if (!futures.get(i).isDone()) {
+                providersFailed.add(futureProviders.get(i));
+            }
+        }
         finishFetches(futures);
 
         Lyrics bestResult = display.bestResult;
@@ -2161,7 +2236,8 @@ public final class LyricsManager {
 
         scoreCandidates.sort(null);
         final boolean stage2Needed = !stage2Providers.isEmpty();
-        final boolean queueFillPending = display.windowClosed
+        // On a slow connection the others are asked once the user wants to see other lyrics.
+        final boolean queueFillPending = !saving && display.windowClosed
                 && ((stage2Needed && !stage2Submitted) || !stage3Submitted);
         return new LookupResult(bestResult, scoreCandidates,
                 providersWithResults, providersFailed, providersAttempted, queueFillPending);
@@ -2904,7 +2980,7 @@ public final class LyricsManager {
     private record Tiers(List<VariantQuery> original, List<VariantQuery> derived) {
     }
 
-    private record LookupResult(@Nullable Lyrics best,
+    record LookupResult(@Nullable Lyrics best,
                                 List<ScoredCandidate> scored,
                                 Set<String> providersWithResults,
                                 Set<String> providersFailed,

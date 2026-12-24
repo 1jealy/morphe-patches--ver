@@ -31,6 +31,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.util.Map;
 
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.music.patches.lyrics.LyricsManager;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -308,7 +309,9 @@ final class DynamicBackgroundView extends View {
 
     @Nullable
     private static Bitmap downloadThumbnail(String videoId, int targetSize) {
-        final String url = "https://i.ytimg.com/vi/" + videoId + "/hqdefault.jpg";
+        // The smaller one is half the size to receive, and it is blurred anyway.
+        final String url = "https://i.ytimg.com/vi/" + videoId
+                + (DataSaverPatch.isActive() ? "/mqdefault.jpg" : "/hqdefault.jpg");
         HttpURLConnection connection = null;
         try {
             connection = Requester.openConnection(url);

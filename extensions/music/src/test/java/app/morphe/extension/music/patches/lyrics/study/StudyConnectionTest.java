@@ -122,6 +122,10 @@ public class StudyConnectionTest {
 
     @Test
     public void theDayHasALimitOnMobileData() {
+        assertTrue(new Allowance(true, 0, true).fits(StudyConnection.SLOW_SONG_BYTES));
+        assertFalse(new Allowance(true, 0, true).fits(StudyConnection.SLOW_SONG_BYTES + 1));
+        assertFalse(new Allowance(false, 0, true).fits(StudyConnection.SLOW_SONG_BYTES + 1));
+        assertTrue(new Allowance(true, StudyConnection.MOBILE_DAY_BYTES, true).isUsedUp());
         assertFalse(new Allowance(true, StudyConnection.MOBILE_DAY_BYTES - 1).isUsedUp());
         assertTrue(new Allowance(true, StudyConnection.MOBILE_DAY_BYTES).isUsedUp());
         assertTrue(new Allowance(true, StudyConnection.MOBILE_DAY_BYTES + 5).isUsedUp());

@@ -303,6 +303,27 @@
         <item>ZH</item>
         <item>YUE</item>
     </string-array>
+    <string-array name="morphe_music_data_saver_entries">
+        <item>@string/morphe_music_data_saver_entry_metered</item>
+        <item>@string/morphe_music_data_saver_entry_always</item>
+        <item>@string/morphe_music_data_saver_entry_off</item>
+    </string-array>
+    <string-array name="morphe_music_data_saver_entry_values">
+        <item>METERED</item>
+        <item>ALWAYS</item>
+        <item>OFF</item>
+    </string-array>
+    <string-array name="morphe_music_data_saver_audio_quality_entries">
+        <item>@string/morphe_music_data_saver_audio_quality_entry_low</item>
+        <item>@string/morphe_music_data_saver_audio_quality_entry_normal</item>
+        <item>@string/morphe_music_data_saver_audio_quality_entry_app</item>
+    </string-array>
+    <string-array name="morphe_music_data_saver_audio_quality_entry_values">
+        <item>LOW</item>
+        <item>NORMAL</item>
+        <item>APP</item>
+    </string-array>
+
     <string-array name="morphe_music_lyrics_web_auto_apply_entries">
         <item>@string/morphe_music_lyrics_web_auto_apply_off</item>
         <item>@string/morphe_music_lyrics_web_auto_apply_60</item>

@@ -39,7 +39,8 @@ class/method names from obfuscation. `cmd/jni` builds with `GOOS=android` (or
 
 Exactly one `[Interface]` and one `[Peer]` are accepted. Core fields:
 
-- Interface: `PrivateKey`, `Address`, `DNS`, optional `MTU`, `ListenPort`.
+- Interface: `PrivateKey`, `Address`, `DNS`, optional `MTU` (1280 if
+  left out, as in the WireGuard app for Android), `ListenPort`.
 - Peer: `PublicKey`, `Endpoint`, `AllowedIPs`, optional `PresharedKey`,
   `PersistentKeepalive`.
 - Numeric `Address` and `AllowedIPs` entries may omit a mask: IPv4 uses `/32`

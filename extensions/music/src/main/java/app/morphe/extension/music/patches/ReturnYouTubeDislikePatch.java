@@ -96,7 +96,8 @@ public class ReturnYouTubeDislikePatch {
             if (!(original instanceof Spanned)) {
                 original = new SpannableString(original);
             }
-            return videoData.getDislikesSpanForRegularVideo((Spanned) original);
+            return videoData.getDislikesSpanForRegularVideo((Spanned) original,
+                    DataSaverPatch.dislikesWait(ReturnYouTubeDislike.MAX_MILLISECONDS_TO_BLOCK_UI_WAITING_FOR_FETCH));
         } catch (Exception ex) {
             Logger.printException(() -> "onLithoTextLoaded failure", ex);
         }

@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.music.patches.soundproof.domain.ArtistDirectory;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
@@ -26,6 +27,9 @@ public final class SoundProofDatabaseLoader {
 
     /** A failed download, for example while offline, is retried at most this often. */
     private static final long RETRY_INTERVAL_MILLIS = TimeUnit.HOURS.toMillis(1);
+
+    /** How long a download waits for the playing song on a slow connection. */
+    private static final long FREE_CONNECTION_MILLIS = TimeUnit.SECONDS.toMillis(90);
 
     private final SoundProofDumpStore store;
     private final Consumer<ArtistDirectory> onDatabaseLoaded;
@@ -78,6 +82,9 @@ public final class SoundProofDatabaseLoader {
 
     private void refreshIfDue() {
         if (!store.isRefreshDue(System.currentTimeMillis())) {
+            return;
+        }
+        if (!DataSaverPatch.awaitFreeConnection("the SoundProof database", FREE_CONNECTION_MILLIS, () -> false)) {
             return;
         }
         try {

@@ -14,6 +14,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import app.morphe.extension.music.patches.DataSaverPatch;
 import app.morphe.extension.music.patches.lyrics.model.Lyrics;
 import app.morphe.extension.music.patches.lyrics.model.TrackInfo;
 import app.morphe.extension.music.patches.lyrics.requests.LyricsProvider;
@@ -49,6 +50,9 @@ final class LyricsPrefetcher {
     private static volatile String prefetchingFor;
 
     private static volatile Future<?> running;
+
+    /** How long the prefetch waits for the playing song on a slow connection. */
+    private static final long FREE_CONNECTION_MS = 90_000;
 
     private LyricsPrefetcher() {
     }
@@ -119,6 +123,10 @@ final class LyricsPrefetcher {
         if (providers.isEmpty()) return;
         if (allKnown(track, providers)) return;
 
+        if (!DataSaverPatch.awaitFreeConnection("the lyrics of the next song", FREE_CONNECTION_MS,
+                () -> superseded(currentVideoId))) {
+            return;
+        }
         fetchIntoCache(currentVideoId, track, providers);
     }
 
@@ -146,7 +154,8 @@ final class LyricsPrefetcher {
 
                 LyricsCache.put(track, LyricsMatch.cacheSourceFor(lyrics), lyrics, null);
                 Logger.printDebug(() -> "Lyrics prefetched: " + track + " via " + provider.name());
-                if (!Settings.LYRICS_WORD_SYNC.get() || LyricsRequests.syncRank(lyrics) == 2) {
+                final int neededRank = DataSaverPatch.isActive() ? 1 : 2;
+                if (!Settings.LYRICS_WORD_SYNC.get() || LyricsRequests.syncRank(lyrics) >= neededRank) {
                     return;
                 }
             } catch (InterruptedException ex) {
