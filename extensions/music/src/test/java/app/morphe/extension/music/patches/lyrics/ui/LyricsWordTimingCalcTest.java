@@ -418,4 +418,13 @@ public class LyricsWordTimingCalcTest {
         assertEquals(0, timings.get(0).wordGroup());
         assertEquals(1, timings.get(1).wordGroup());
     }
+
+    @Test
+    public void spreadOutTimingsAreNotRealOnes() {
+        final WordTiming real = new WordTiming(0, 1, 0, 500, null, false, false);
+        final WordTiming averaged = new WordTiming(1, 2, 500, 1000, null, false, true);
+        assertFalse(WordTiming.hasRealTimings(List.of()));
+        assertFalse(WordTiming.hasRealTimings(List.of(averaged, averaged)));
+        assertTrue(WordTiming.hasRealTimings(List.of(averaged, real)));
+    }
 }

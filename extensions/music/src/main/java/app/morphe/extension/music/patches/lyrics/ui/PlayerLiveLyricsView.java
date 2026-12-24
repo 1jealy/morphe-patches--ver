@@ -545,6 +545,12 @@ public final class PlayerLiveLyricsView extends View
     }
 
     @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        updateFrameLoop();
+    }
+
+    @Override
     protected void drawableStateChanged() {
         super.drawableStateChanged();
         setAlpha(isPressed() ? 0.65f : 1.0f);
@@ -995,10 +1001,11 @@ public final class PlayerLiveLyricsView extends View
         final boolean wantLoop = isAttachedToWindow()
                 && getWindowVisibility() == View.VISIBLE
                 && getVisibility() == View.VISIBLE
-                && (isShowingLoading()
-                        || isTransitionActive()
+                && (isTransitionActive()
                         || isRevealAnimating()
-                        || (hasSyncedLyrics() && LyricsManager.getInstance().isPlaying()));
+                        // Nothing is drawn while the player around this is hidden.
+                        || isShown() && (isShowingLoading()
+                                || hasSyncedLyrics() && LyricsManager.getInstance().isPlaying()));
         if (wantLoop && !frameLoopActive) {
             frameLoopActive = true;
             lastFrameUptimeMs = SystemClock.uptimeMillis();

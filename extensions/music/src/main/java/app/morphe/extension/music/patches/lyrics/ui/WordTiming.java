@@ -9,6 +9,8 @@ package app.morphe.extension.music.patches.lyrics.ui;
 
 import androidx.annotation.Nullable;
 
+import java.util.List;
+
 /**
  * One word or syllable of a line: its offsets in the text, its time range, and the readings
  * drawn for it.
@@ -44,5 +46,15 @@ public record WordTiming(int start, int end, long startMs, long endMs,
     public WordTiming(int start, int end, long startMs, long endMs,
                       @Nullable String romaji, boolean hasTrailingSpace) {
         this(start, end, startMs, endMs, romaji, hasTrailingSpace, null, false, -1);
+    }
+
+    /** {@return whether the source has the time of any of these words} */
+    static boolean hasRealTimings(List<WordTiming> timings) {
+        for (WordTiming timing : timings) {
+            if (!timing.averaged()) {
+                return true;
+            }
+        }
+        return false;
     }
 }

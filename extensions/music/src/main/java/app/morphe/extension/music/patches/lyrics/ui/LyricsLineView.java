@@ -1835,17 +1835,15 @@ final class LyricsLineView extends TextView {
                 && (this.positionMs == Long.MIN_VALUE || this.allSung || posMs <= this.positionMs);
         final boolean backwardSeek = !sung && (backwardThreshold || explicitBackwardSeek);
         List<WordTiming> nextTimings = timings != null ? timings : Collections.emptyList();
-        boolean hasRealTimings = false;
-        for (WordTiming wt : nextTimings) {
-            if (!wt.averaged()) {
-                hasRealTimings = true;
-                break;
-            }
-        }
+        final boolean hasRealTimings = WordTiming.hasRealTimings(nextTimings);
         final boolean structuralChange = this.wordTimings != nextTimings
                 || this.originalTextStart != origStart
                 || this.unsungColor != unsungCol
                 || this.sweepEnabled != hasRealTimings;
+        // Without the time of each word, the line looks the same however far it is sung.
+        final boolean looksSame = !hasRealTimings && !structuralChange && !explicitSeek && !backwardSeek
+                && this.allSung == sung
+                && this.positionMs != Long.MIN_VALUE && posMs != Long.MIN_VALUE;
         this.wordTimings = nextTimings;
         if (nextTimings.isEmpty()) {
             clearWordPaintState();
@@ -1870,7 +1868,9 @@ final class LyricsLineView extends TextView {
             releaseSyllableCache();
             requestLayout();
         }
-        invalidate();
+        if (!looksSame) {
+            invalidate();
+        }
     }
 
     private void ensureWordCache(Layout layout, CharSequence text, Paint paint,

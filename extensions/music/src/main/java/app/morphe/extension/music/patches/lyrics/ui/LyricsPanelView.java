@@ -161,6 +161,11 @@ public final class LyricsPanelView extends FrameLayout
     private static final long MIN_TICK_INTERVAL_MS = 50;
 
     private static final long IDLE_TICK_INTERVAL_MS = 250;
+    /** A hidden panel only looks whether it has to show, which is not answered anew any sooner. */
+    private static final long HIDDEN_TICK_INTERVAL_MS = OverlayVisibilityState.OVERLAY_CACHE_TTL_MS + 1;
+    private static final long PAUSED_TICK_INTERVAL_MS = 100;
+    /** Lets the lyrics come to rest after a pause or a seek. */
+    private static final long PAUSED_SETTLE_MS = 1000;
 
     private static final int SCROLL_INSTANT_THRESHOLD_FACTOR = 2;
     private static final int SCROLL_SMOOTH_THRESHOLD_FACTOR = 4;
@@ -590,15 +595,50 @@ public final class LyricsPanelView extends FrameLayout
     @Nullable
     private String cachedRefreshRateSetting;
     private boolean cachedWordSyncTick = true;
+    private long restingPositionMs = Long.MIN_VALUE;
+    private long restingSinceUptimeMs;
+    /** Made again only when the lines change, as every tick asks for it several times. */
+    @Nullable
+    private LyricsActiveLines.Context cachedActiveContext;
 
     private boolean saveInProgress;
 
     private final LyricsViewSupport.BlurTarget footerBlur;
 
+    /** Runs the next tick now rather than when it is due, for a change that can be seen. */
+    private void tickNow() {
+        handler.removeCallbacks(ticker);
+        if (isAttachedToWindow() && getWindowVisibility() == VISIBLE) {
+            handler.post(ticker);
+        }
+    }
+
+    private boolean isPausedForAWhile() {
+        final long now = SystemClock.uptimeMillis();
+        final long position = seekState.livePosition();
+        if (position != restingPositionMs || seekState.hasPendingSeek()
+                || LyricsManager.getInstance().isPlaying()) {
+            restingPositionMs = position;
+            restingSinceUptimeMs = now;
+            return false;
+        }
+        return now - restingSinceUptimeMs >= PAUSED_SETTLE_MS;
+    }
+
+    private boolean hasRealWordTimings() {
+        for (List<WordTiming> timings : lineWordSpans) {
+            if (WordTiming.hasRealTimings(timings)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private long computeTickInterval() {
         String rate = SharedYouTubeSettings.APP_REFRESH_RATE.get();
-        // Every mode paints word colors now, so only the toggle decides how fast the tick has to be.
-        final boolean wordSyncTick = Settings.LYRICS_WORD_SYNC.get();
+        // Every mode paints word colors now, so only the toggle and whether the lyrics have
+        // the time of each word decide how fast the tick has to be.
+        final boolean wordSyncTick = Settings.LYRICS_WORD_SYNC.get() && hasRealWordTimings();
         if (Objects.equals(rate, cachedRefreshRateSetting) && cachedWordSyncTick == wordSyncTick) {
             return cachedTickInterval;
         }
@@ -636,12 +676,17 @@ public final class LyricsPanelView extends FrameLayout
         @Override
         public void run() {
             try {
-                updateHighlight();
-                // The position the highlight just used, which holds a tapped line's time
-                // until the seek lands.
-                updateWordSync(seekState.livePosition() > 0
-                        ? seekState.livePosition()
-                        : LyricsManager.getInstance().getPositionMs());
+                if (isShown()) {
+                    updateHighlight();
+                    // The position the highlight just used, which holds a tapped line's time
+                    // until the seek lands.
+                    updateWordSync(seekState.livePosition() > 0
+                            ? seekState.livePosition()
+                            : LyricsManager.getInstance().getPositionMs());
+                } else {
+                    // The estimated position falls behind if nothing asks for it.
+                    LyricsManager.getInstance().getPositionMs();
+                }
                 // The app restores its own panel content asynchronously, and switching
                 // to another engagement panel gives no lyrics state change to react to,
                 // so the wanted state is reapplied on every tick rather than on changes.
@@ -656,9 +701,15 @@ public final class LyricsPanelView extends FrameLayout
             // background. onWindowVisibilityChanged starts the ticker again.
             if (getWindowVisibility() != VISIBLE) return;
             long interval = computeTickInterval();
-            if (lyrics == null || lyrics.isEmpty()) {
+            if (!isShown()) {
+                interval = HIDDEN_TICK_INTERVAL_MS;
+            } else if (lyrics == null || lyrics.isEmpty()) {
                 interval = Math.max(interval, IDLE_TICK_INTERVAL_MS);
+            } else if (isPausedForAWhile()) {
+                interval = Math.max(interval, PAUSED_TICK_INTERVAL_MS);
             }
+            // Showing the panel above has already posted the next tick.
+            handler.removeCallbacks(this);
             handler.postDelayed(this, interval);
         }
     };
@@ -1557,6 +1608,24 @@ public final class LyricsPanelView extends FrameLayout
         if (visibility == VISIBLE && isAttachedToWindow()) {
             handler.post(ticker);
         }
+    }
+
+    @Override
+    public void onVisibilityAggregated(boolean isVisible) {
+        super.onVisibilityAggregated(isVisible);
+        if (isVisible) {
+            tickNow();
+        }
+    }
+
+    @Override
+    public void onPlaybackStateChanged(boolean playing) {
+        tickNow();
+    }
+
+    @Override
+    public void onExplicitSeek(long lyricPositionMs) {
+        tickNow();
     }
 
     @Override
@@ -8314,8 +8383,33 @@ public final class LyricsPanelView extends FrameLayout
     }
 
     private LyricsActiveLines.Context activeContext() {
-        return new LyricsActiveLines.Context(
-                retimedLyrics, retimedAdjustedEndMax, lineIsBackground, buildSecondaryMap());
+        LyricsActiveLines.Context context = cachedActiveContext;
+        if (context == null || context.retimedLyrics() != retimedLyrics
+                || context.retimedAdjustedEndMax() != retimedAdjustedEndMax
+                || context.lineIsBackground() != lineIsBackground
+                || !isCurrent(context.secondary())) {
+            context = new LyricsActiveLines.Context(
+                    retimedLyrics, retimedAdjustedEndMax, lineIsBackground, buildSecondaryMap());
+            cachedActiveContext = context;
+        }
+        return context;
+    }
+
+    private boolean isCurrent(LyricsActiveLines.SecondaryMap map) {
+        final LyricsActiveLines.LineSecondary[] lines = map.lines();
+        if (lines.length != lineViews.size()) {
+            return false;
+        }
+        for (int i = 0; i < lines.length; i++) {
+            final LyricsActiveLines.LineSecondary line = lines[i];
+            if (lineViews.get(i) instanceof LyricsLineView llv
+                    ? !line.isLineView() || line.isSecondary() != llv.isSecondary()
+                            || line.parentLineIndex() != llv.getParentLineIndex()
+                    : line.isLineView()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private LyricsActiveLines.SecondaryMap buildSecondaryMap() {

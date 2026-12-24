@@ -10,7 +10,7 @@ package app.morphe.extension.music.patches.lyrics.ui;
 /** Desired/observed visibility of the lyrics overlay. */
 final class OverlayVisibilityState {
 
-    private static final long OVERLAY_CACHE_TTL_MS = 300L;
+    static final long OVERLAY_CACHE_TTL_MS = 300L;
 
     private boolean desiredVisible;
     private boolean lyricsPanelOpen;
