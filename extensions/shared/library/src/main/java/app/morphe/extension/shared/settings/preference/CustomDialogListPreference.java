@@ -336,6 +336,15 @@ public class CustomDialogListPreference extends ListPreference implements Settin
     }
 
     /**
+     * The summary of a {@link ListPreference} is a format string for the selected entry, so an entry
+     * such as "80% or more" throws whenever the summary is read, unless its percent sign is escaped.
+     */
+    @Override
+    public void setSummary(CharSequence summary) {
+        super.setSummary(summary == null ? null : summary.toString().replace("%", "%%"));
+    }
+
+    /**
      * Shows the value of the setting, with its entry as the summary.
      */
     @Override
