@@ -10,9 +10,11 @@ package app.morphe.extension.music.patches.lyrics.derive;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 
 import app.morphe.extension.shared.Utils;
 
@@ -49,7 +51,7 @@ public final class ProcessingProviders {
 
     /** The better services come before Google, which always answers and would keep them from being asked. */
     public static final String DEFAULT_TRANSLATION_ORDER =
-            "embedded,-openai_compatible,-deepl,google,-gemini_nano";
+            "embedded,-openai_compatible,-deepl,-gemini_nano,google";
     public static final String DEFAULT_ROMANIZATION_ORDER =
             "embedded,google,-local,-rime,icu,-openai_compatible,-gemini_nano";
     /** Endpoints offered by name, in the order they are listed. */
@@ -196,6 +198,35 @@ public final class ProcessingProviders {
      * Generates a reply with on-device Gemini Nano if it is installed. Null when it is missing
      * or failed, so the caller can treat this provider as having answered nothing.
      */
+    /**
+     * Lines Gemini Nano is asked to translate at once. Its prompt and reply together may have about
+     * 4000 tokens, and a small model keeps fewer lines in order.
+     */
+    private static final int ON_DEVICE_LINES = 20;
+
+    /** Translates part by part. Null if any part has no answer, so another provider is asked for all. */
+    @Nullable
+    static Result mapOnDevice(List<String> lines, Function<List<String>, Result> mapPart) {
+        final List<String> out = new ArrayList<>(lines.size());
+        String model = null;
+        boolean any = false;
+        for (int from = 0; from < lines.size(); from += ON_DEVICE_LINES) {
+            final List<String> part = lines.subList(from, Math.min(lines.size(), from + ON_DEVICE_LINES));
+            if (part.stream().allMatch(line -> line == null || line.trim().isEmpty())) {
+                out.addAll(Collections.nCopies(part.size(), ""));
+                continue;
+            }
+            final Result result = mapPart.apply(part);
+            if (result == null) {
+                return null;
+            }
+            model = result.model();
+            any |= !result.skipsEveryLine();
+            out.addAll(result.skipsEveryLine() ? Collections.nCopies(part.size(), "") : result.lines());
+        }
+        return model == null ? null : any ? new Result(out, model) : new Result(null, model, true);
+    }
+
     @Nullable
     private static Result onDeviceMapLines(String prompt, List<String> lines) {
         if (!OpenAIClient.fitsOneRequest(lines)) {

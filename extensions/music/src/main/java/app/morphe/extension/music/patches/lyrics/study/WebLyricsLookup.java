@@ -63,6 +63,26 @@ public final class WebLyricsLookup {
     public interface Listener {
         /** Called on the main thread. */
         void onWebLyricsFound(Lyrics lyrics, boolean translation, boolean reading);
+
+        /** What {@link #status} says may have changed. Called on the main thread. */
+        void onWebLookupChanged();
+    }
+
+    /** How the lookup of a song went that did not find its lyrics. */
+    public enum Status {
+        SEARCHING("morphe_music_lyrics_web_status_searching"),
+        /** A page has a part of the lyrics, which the user can look at. */
+        PARTIAL("morphe_music_lyrics_web_status_partial"),
+        MISSING("morphe_music_lyrics_web_status_missing"),
+        REFUSED("morphe_music_lyrics_web_status_refused"),
+        FAILED("morphe_music_lyrics_web_status_failed"),
+        LIMITED("morphe_music_lyrics_web_status_limited");
+
+        public final String text;
+
+        Status(String text) {
+            this.text = text;
+        }
     }
 
     /** Result of an on-demand automatic search triggered by the user. */
@@ -75,6 +95,8 @@ public final class WebLyricsLookup {
         void onResult(List<String> lines, ManualResult result);
     }
 
+    /** Raised when more songs can be found, so that the ones that were not are looked up again. */
+    private static final int SEARCH_VERSION = 2;
     private static final int TIMEOUT_MS = 6500;
     /** Songs that are skipped right away are not looked up at all. */
     private static final int START_DELAY_MS = 2000;
@@ -101,6 +123,8 @@ public final class WebLyricsLookup {
     private static final Map<String, Long> refusedUntil = new LinkedHashMap<>();
     /** The closest page of songs that no page had enough of, by {@link TrackInfo#cacheKey}. */
     private static final Map<String, String> suggestions = new LinkedHashMap<>();
+    /** By {@link TrackInfo#cacheKey}. */
+    private static final Map<String, Status> statuses = new LinkedHashMap<>();
     /** Songs that were not looked up to the end because of {@link StudyConnection}, until there is Wi-Fi. */
     private static final Set<String> stoppedOnMobile = new HashSet<>();
     /** Pages by their address. Only used on the thread of the lookup. */
@@ -112,6 +136,28 @@ public final class WebLyricsLookup {
     private static String runningKey;
 
     private WebLyricsLookup() {
+    }
+
+    /** Null if the song was not looked up, or was found. */
+    @Nullable
+    public static Status status(TrackInfo track) {
+        Utils.verifyOnMainThread();
+        return statuses.get(track.cacheKey());
+    }
+
+    private static void setStatus(TrackInfo track, @Nullable Status status) {
+        if (status == null) {
+            statuses.remove(track.cacheKey());
+        } else {
+            statuses.put(track.cacheKey(), status);
+            if (statuses.size() > MAX_REMEMBERED_MISSES) {
+                statuses.remove(statuses.keySet().iterator().next());
+            }
+        }
+        final Listener listener = listenerRef.get();
+        if (listener != null) {
+            listener.onWebLookupChanged();
+        }
     }
 
     /** A page that has a part of the lyrics, for the user to look at. Null if there is none. */
@@ -235,14 +281,20 @@ public final class WebLyricsLookup {
         final boolean needsTranslation = WebLyricsStore.translations(track, lines, language) == null;
         final boolean needsReading = WebLyricsStore.readings(track, lines) == null;
         // The dictionary recognizes more pages, so a song is looked up again once it is there.
-        final String key = track.cacheKey() + '\n' + lines.hashCode() + '\n' + KuromojiDictStore.isReady();
+        final String key = track.cacheKey() + '\n' + lines.hashCode() + '\n' + KuromojiDictStore.isReady()
+                + '\n' + SEARCH_VERSION;
         final Long until = skipUntil.get(key);
+        if ((needsTranslation || needsReading) && !statuses.containsKey(track.cacheKey())
+                && WebLookupMisses.contains(key)) {
+            setStatus(track, Status.MISSING);
+        }
         if (!needsTranslation && !needsReading || key.equals(runningKey)
                 || until != null && until > System.currentTimeMillis() || WebLookupMisses.contains(key)
                 || !Utils.isNetworkConnected()) {
             return;
         }
         if (StudyConnection.isMetered() && (!Settings.LYRICS_WEB_LOOKUP_MOBILE.get() || stoppedOnMobile.contains(key))) {
+            setStatus(track, Status.LIMITED);
             return;
         }
         if (running != null) {
@@ -252,6 +304,7 @@ public final class WebLyricsLookup {
         final Set<String> refusing = refusingSites();
         running = executor.submit(() -> lookUp(
                 track, lyrics, lines, language, minimum, needsTranslation, needsReading, key, refusing));
+        setStatus(track, Status.SEARCHING);
     }
 
     private static Set<String> refusingSites() {
@@ -263,6 +316,7 @@ public final class WebLyricsLookup {
     private static void lookUp(TrackInfo track, Lyrics lyrics, List<String> lines, String language, int minimum,
                                boolean needsTranslation, boolean needsReading, String key, Set<String> refusing) {
         long skipFor = MISSING_MS;
+        boolean refused = false;
         boolean saved = false;
         WebLyricsMatcher.Match match = null;
         String suggestion = null;
@@ -297,6 +351,7 @@ public final class WebLyricsLookup {
             Thread.currentThread().interrupt();
         } catch (IOException ex) {
             skipFor = FAILED_MS;
+            refused = ex instanceof HangulReadingEngine.Refused;
             // Without the title or the lyrics, which a log that is shared should not hold.
             Logger.printDebug(() -> "Web lyrics lookup failed: " + ex.getClass().getSimpleName());
         } catch (RuntimeException ex) {
@@ -310,6 +365,11 @@ public final class WebLyricsLookup {
         final WebLyricsMatcher.Match used = saved ? match : null;
         final String suggested = suggestion;
         final boolean newlyRefused = refusing.size() > refusingBefore;
+        final Status status = saved ? null
+                : suggestion != null ? Status.PARTIAL
+                : stopped && allowance.mobile ? Status.LIMITED
+                : refused ? Status.REFUSED
+                : skipFor == FAILED_MS ? Status.FAILED : Status.MISSING;
         Utils.runOnMainThread(() -> {
             final long now = System.currentTimeMillis();
             for (String site : refusing) {
@@ -318,6 +378,11 @@ public final class WebLyricsLookup {
             if (key.equals(runningKey)) {
                 runningKey = null;
                 running = null;
+            }
+            if (!cancelled) {
+                setStatus(track, status);
+            } else if (runningKey == null || !runningKey.startsWith(track.cacheKey() + '\n')) {
+                setStatus(track, null);
             }
             if (used != null) {
                 // Pages often have only one of the two. Asking again would not find the other.

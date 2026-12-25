@@ -117,6 +117,29 @@ public class HangulReadingEngineTest {
     }
 
     @Test
+    public void romanizedTitleIsFoundInTheSongsOfTheArtist() throws IOException {
+        final Site site = new Site();
+        final StringBuilder first = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            first.append(card("Other_" + i, "다른 노래", "ほかのうた"));
+        }
+        final String list = "https://haneum.site/songs?q=Someone&type=songs&sort=popular&page=";
+        site.pages.put(list + 1, first.toString());
+        site.pages.put(list + 2, card("Another", "여름", "なつのうた") + card("Winter", "겨울 일기", "ふゆのにっき"));
+        site.pages.put("https://haneum.site/songs/Winter", HANEUM_SONG);
+        final Found found = new HangulReadingEngine(null).resolve(
+                "Fuyu no Nikki", "Someone", LINES, SOUNDS, 80, new HashSet<>(), site);
+        assertEquals("https://haneum.site/songs/Winter", found.url());
+        // The search by title, two pages of the list and the song.
+        assertEquals(site.asked.toString(), 4, site.asked.size());
+    }
+
+    private static String card(String link, String korean, String original) {
+        return "<div class=\"p-6\" onclick=\"location.href='/songs/" + link + "'\"><span>" + korean
+                + "</span><h2>" + original + "</h2><a href=\"/songs?q=x\">가수</a></div>";
+    }
+
+    @Test
     public void linesAPageLacksComeFromAnotherOne() throws IOException {
         final Site site = new Site();
         site.pages.put("https://haneum.site/songs?q=겨울 일기", CARDS);

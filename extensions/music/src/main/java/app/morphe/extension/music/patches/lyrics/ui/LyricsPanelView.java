@@ -4374,6 +4374,9 @@ public final class LyricsPanelView extends FrameLayout
                 romanizedLines != null || perWordRomaji,
                 romanizedFromGoogle, romanizedFromAI, romanizedFromEmbedded, romanizedAiModel, onlyModeState.mode(),
                 romanizedLocalDictionary,
+                LyricsViewSupport.webSource(LyricsManager.getInstance().getCurrentTrack(), current,
+                        onlyModeState.mode() == OnlyModeState.Mode.ROMA ? null : translatedLines,
+                        onlyModeState.mode() != OnlyModeState.Mode.TRANS && (romanizedLines != null || perWordRomaji)),
                 () -> onTargetLanguageChanged(true),
                 () -> onTargetLanguageChanged(false),
                 this::onSourceClicked));
@@ -5227,6 +5230,11 @@ public final class LyricsPanelView extends FrameLayout
     @Override
     public void onWebLyricsFound(Lyrics found, boolean translation, boolean reading) {
         showWebLyrics(found, translation, reading, false);
+    }
+
+    @Override
+    public void onWebLookupChanged() {
+        updateFooter();
     }
 
     /** @param turnOn Whether translations or readings that are off are shown too. */

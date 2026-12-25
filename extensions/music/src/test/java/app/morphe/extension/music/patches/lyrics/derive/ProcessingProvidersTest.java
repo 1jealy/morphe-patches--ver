@@ -220,7 +220,7 @@ public class ProcessingProvidersTest {
 
     @Test
     public void defaultTranslationOrder() {
-        assertEquals("embedded,-openai_compatible,-deepl,google,-gemini_nano",
+        assertEquals("embedded,-openai_compatible,-deepl,-gemini_nano,google",
                 ProcessingProviders.DEFAULT_TRANSLATION_ORDER);
     }
 
@@ -266,5 +266,25 @@ public class ProcessingProvidersTest {
             }
         }
         throw new AssertionError("No preset named " + label);
+    }
+
+    @Test
+    public void longLyricsAreTranslatedInPartsOnTheDevice() {
+        final java.util.List<String> lines = new java.util.ArrayList<>();
+        for (int i = 0; i < 45; i++) {
+            lines.add("line " + i);
+        }
+        final java.util.List<Integer> sizes = new java.util.ArrayList<>();
+        final ProcessingProviders.Result result = ProcessingProviders.mapOnDevice(lines, part -> {
+            sizes.add(part.size());
+            return part.size() == 5 ? new ProcessingProviders.Result(null, "nano", true)
+                    : new ProcessingProviders.Result(part, "nano");
+        });
+        assertEquals(java.util.List.of(20, 20, 5), sizes);
+        assertEquals(45, result.lines().size());
+        assertEquals("line 39", result.lines().get(39));
+        assertEquals("", result.lines().get(44));
+        org.junit.Assert.assertNull(ProcessingProviders.mapOnDevice(lines, part ->
+                part.size() == 5 ? null : new ProcessingProviders.Result(part, "nano")));
     }
 }

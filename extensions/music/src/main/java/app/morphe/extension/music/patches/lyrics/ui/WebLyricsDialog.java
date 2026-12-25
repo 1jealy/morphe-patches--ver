@@ -369,8 +369,13 @@ final class WebLyricsDialog {
         }
     }
 
-    private static String displaySource(String host) {
-        return "clipboard".equals(host) ? str("morphe_music_lyrics_web_clipboard_source") : host;
+    static String displaySource(String host) {
+        return switch (host) {
+            case "clipboard" -> str("morphe_music_lyrics_web_clipboard_source");
+            case "haneum.site" -> str("morphe_music_lyrics_web_haneum");
+            case "namu.wiki" -> str("morphe_music_lyrics_web_namuwiki");
+            default -> host;
+        };
     }
 
     private void addButton(LinearLayout row, String label, Runnable action) {

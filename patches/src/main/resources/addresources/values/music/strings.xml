@@ -1916,4 +1916,12 @@ Storage
     <string name="morphe_music_data_saver_audio_quality_entry_app">As set in YouTube Music</string>
     <string name="morphe_music_data_saver_about_title">What it does</string>
     <string name="morphe_music_data_saver_about_summary">• Songs play in the chosen quality, music videos in 240p unless you set a default quality\n• Lyrics load once the song plays, from fewer places at once, so they can appear a few seconds later\n• Lyrics of the next song and web lookups wait until the song has loaded\n• Animated covers are not downloaded</string>
+    <string name="morphe_music_lyrics_web_status_searching">Looking for a translation and readings on the web…</string>
+    <string name="morphe_music_lyrics_web_status_partial">The web only has lyrics that match in part</string>
+    <string name="morphe_music_lyrics_web_status_missing">No matching page on the web</string>
+    <string name="morphe_music_lyrics_web_status_refused">The lyrics site refused the web lookup</string>
+    <string name="morphe_music_lyrics_web_status_failed">The web lookup failed and is tried again later</string>
+    <string name="morphe_music_lyrics_web_status_limited">The web lookup continues on Wi-Fi</string>
+    <string name="morphe_music_lyrics_web_status_translation">Web translation: %1$s, %2$s of %3$s lines</string>
+    <string name="morphe_music_lyrics_web_status_reading">Web readings: %1$s, %2$s of %3$s lines</string>
 </resources>

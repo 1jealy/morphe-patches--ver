@@ -12,7 +12,9 @@ package app.morphe.extension.music.patches.lyrics.study;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -58,6 +60,25 @@ record LyricsPageText(List<String> lines, List<String> links, String title) {
             this.name = name;
             columns = row ? new ArrayList<>() : null;
         }
+    }
+
+    /** The Korean and the original title on each card of a list of songs on Haneum, by the link of the song. */
+    static Map<String, List<String>> songCards(String html) {
+        final Map<String, List<String>> cards = new LinkedHashMap<>();
+        final Matcher card = CLICK.matcher(html);
+        boolean found = card.find();
+        while (found) {
+            final String link = card.group(1);
+            final int start = html.indexOf('>', card.end()) + 1;
+            found = card.find();
+            final int end = found ? card.start() : html.length();
+            if (start > 0 && start < end) {
+                final List<String> lines = parse(html.substring(start, end)).lines();
+                // The name of the artist and the date follow.
+                cards.putIfAbsent(link, lines.subList(0, Math.min(2, lines.size())));
+            }
+        }
+        return cards;
     }
 
     static LyricsPageText parse(String html) {

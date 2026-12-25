@@ -42,9 +42,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import app.morphe.extension.music.patches.lyrics.LyricsAvailability;
+import app.morphe.extension.music.patches.lyrics.model.Lyrics;
 import app.morphe.extension.music.patches.lyrics.model.LyricsLine;
+import app.morphe.extension.music.patches.lyrics.model.TrackInfo;
 import app.morphe.extension.music.patches.lyrics.requests.LyricsRequests;
 import app.morphe.extension.music.patches.lyrics.derive.LyricsTuningConfig;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsLookup;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsMatcher;
+import app.morphe.extension.music.patches.lyrics.study.WebLyricsStore;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.music.settings.preference.LyricsTargetLanguagePreference;
 import app.morphe.extension.shared.ui.Dim;
@@ -581,6 +587,7 @@ public final class LyricsViewSupport {
                                    boolean romanized, boolean romanizedFromGoogle, boolean romanizedFromAI, boolean romanizedFromEmbedded,
                                    @Nullable String romanizedAiModel, OnlyModeState.Mode onlyMode,
                                    @Nullable String romanizedLocalDictionary,
+                                   String webSource,
                                    @Nullable Runnable onTranslationLanguage,
                                    @Nullable Runnable onRomanizationLanguage,
                                    @Nullable Runnable onSourceClicked) {
@@ -624,7 +631,56 @@ public final class LyricsViewSupport {
                 appendLink(text, source, false, onRomanizationLanguage);
             }
         }
+        text.append(webSource);
         return text;
+    }
+
+    /**
+     * What was taken from web pages, or why nothing was, each on a line of its own.
+     *
+     * @param translated The translation on screen, or null if there is none.
+     * @param readings   Whether readings are on screen.
+     */
+    static String webSource(@Nullable TrackInfo track, Lyrics lyrics, @Nullable List<String> translated,
+                            boolean readings) {
+        if (track == null || translated == null && !readings) {
+            return "";
+        }
+        final List<String> lines = new ArrayList<>(lyrics.lines().size());
+        int total = 0;
+        for (LyricsLine line : lyrics.lines()) {
+            final String text = line.text() == null ? "" : line.text();
+            lines.add(text);
+            total += WebLyricsMatcher.key(text).isEmpty() ? 0 : 1;
+        }
+        final StringBuilder out = new StringBuilder();
+        final String host = WebLyricsStore.sourceHost(track);
+        if (host != null) {
+            final String site = WebLyricsDialog.displaySource(host);
+            final List<String> translations = translated == null ? null : WebLyricsStore.translations(
+                    track, lines, LyricsAvailability.translationLanguage());
+            if (translations != null) {
+                out.append('\n').append(str("morphe_music_lyrics_web_status_translation",
+                        site, filled(translations), total));
+            }
+            final List<String> read = readings ? WebLyricsStore.readings(track, lines) : null;
+            if (read != null) {
+                out.append('\n').append(str("morphe_music_lyrics_web_status_reading", site, filled(read), total));
+            }
+        }
+        final WebLyricsLookup.Status status = WebLyricsLookup.status(track);
+        if (out.length() == 0 && status != null) {
+            out.append('\n').append(str(status.text));
+        }
+        return out.toString();
+    }
+
+    private static int filled(List<String> lines) {
+        int count = 0;
+        for (String line : lines) {
+            count += line.isEmpty() ? 0 : 1;
+        }
+        return count;
     }
 
     /** Appends a source line that opens its URL, not a language picker. */

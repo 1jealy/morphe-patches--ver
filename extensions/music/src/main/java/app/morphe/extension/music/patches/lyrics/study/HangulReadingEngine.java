@@ -28,6 +28,7 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -60,6 +61,9 @@ final class HangulReadingEngine {
     private static final int MAX_PAGES = 16;
     /** Pages to look at after one that fits but lacks readings or translations of some lines. */
     private static final int MAX_PAGES_TO_FILL = 3;
+    /** Pages of the list of songs of an artist, and how many songs a full one has. */
+    private static final int MAX_ARTIST_PAGES = 3;
+    private static final int SONGS_ON_PAGE = 12;
     /** Below this share of the lyrics a page is not worth showing to the user. */
     private static final int MIN_SUGGESTED_PERCENT = 40;
     private static final int MAX_LYRICS_CHARS = 40_000;
@@ -550,6 +554,11 @@ final class HangulReadingEngine {
         for (String name : searched) {
             steps.add(new Step("https://" + HANEUM + "/songs?q=" + encode(name), Kind.HANEUM_SEARCH));
         }
+        final boolean romanized = !isJapanese(title) && !HANGUL.matcher(title).find() && !singer.isEmpty();
+        if (romanized) {
+            steps.add(new Step(songsOf(singer, 1), Kind.HANEUM_ARTIST));
+        }
+        int artistPage = 1;
         for (String name : firstTitles) {
             // A bracketed or feat. variant is never the name of an article.
             if (!name.matches("(?is).*(?:[\\[\\]()（）]|\\bfeat\\b|\\bft\\.).*")) {
@@ -561,7 +570,7 @@ final class HangulReadingEngine {
         }
         steps.add(new Step(search(titles.get(0), "title"), Kind.WIKI_SEARCH));
         // Music services romanize Japanese titles. The article of the artist links the songs by their names.
-        if (!isJapanese(title) && !HANGUL.matcher(title).find() && !singer.isEmpty()) {
+        if (romanized) {
             steps.add(new Step(article(singer), Kind.ARTIST));
         }
         // The lyrics themselves find an article whatever it is called, such as the one of an album.
@@ -592,9 +601,11 @@ final class HangulReadingEngine {
             if (refusing.contains(host(url)) || !visited.add(url)) {
                 continue;
             }
+            final String html;
             final LyricsPageText page;
             try {
-                page = LyricsPageText.parse(fetcher.get(url));
+                html = fetcher.get(url);
+                page = LyricsPageText.parse(html);
             } catch (Refused ex) {
                 refusing.add(host(url));
                 failure = ex;
@@ -607,6 +618,13 @@ final class HangulReadingEngine {
             switch (step.kind()) {
                 case HANEUM_SEARCH -> page.links().stream().filter(link -> link.startsWith("/songs/")).limit(4)
                         .forEach(link -> pages.add("https://" + HANEUM + link));
+                case HANEUM_ARTIST -> {
+                    final Map<String, List<String>> cards = LyricsPageText.songCards(html);
+                    pages.addAll(songsSoundingLike(titles.get(0), cards));
+                    if (cards.size() >= SONGS_ON_PAGE && artistPage < MAX_ARTIST_PAGES) {
+                        steps.addFirst(new Step(songsOf(singer, ++artistPage), Kind.HANEUM_ARTIST));
+                    }
+                }
                 case WIKI_SEARCH -> pages.addAll(articlesFound(page.links(), names));
                 case ARTIST -> pages.addAll(articlesSoundingLike(titles.get(0), page.links()));
                 case NAVER_RESULTS -> page.links().stream()
@@ -653,10 +671,14 @@ final class HangulReadingEngine {
     }
 
     private enum Kind {
-        PAGE, HANEUM_SEARCH, WIKI_SEARCH, ARTIST, NAVER_RESULTS
+        PAGE, HANEUM_SEARCH, HANEUM_ARTIST, WIKI_SEARCH, ARTIST, NAVER_RESULTS
     }
 
     private record Step(String url, Kind kind) {
+    }
+
+    private static String songsOf(String artist, int page) {
+        return "https://" + HANEUM + "/songs?q=" + encode(artist) + "&type=songs&sort=popular&page=" + page;
     }
 
     private static String article(String name) {
@@ -692,7 +714,7 @@ final class HangulReadingEngine {
     /** The two articles whose names sound most like a romanized title. */
     private List<String> articlesSoundingLike(String title, List<String> links) {
         final String wanted = titleSound(title);
-        final Map<String, Double> scores = new HashMap<>();
+        final Map<String, Double> scores = new LinkedHashMap<>();
         for (String link : links) {
             final String sound = link.startsWith("/w/") ? titleSound(articleName(link)) : "";
             final double score = similarity(wanted, sound);
@@ -700,6 +722,25 @@ final class HangulReadingEngine {
                 scores.put(linked(link), score);
             }
         }
+        return bestTwo(scores);
+    }
+
+    /** The two songs of an artist whose names sound most like a romanized title. */
+    private List<String> songsSoundingLike(String title, Map<String, List<String>> cards) {
+        final String wanted = titleSound(title);
+        final Map<String, Double> scores = new LinkedHashMap<>();
+        cards.forEach((link, names) -> {
+            for (String name : names) {
+                final double score = similarity(wanted, titleSound(name));
+                if (score >= .75) {
+                    scores.merge("https://" + HANEUM + link, score, Math::max);
+                }
+            }
+        });
+        return bestTwo(scores);
+    }
+
+    private static List<String> bestTwo(Map<String, Double> scores) {
         final List<String> found = new ArrayList<>(scores.keySet());
         found.sort((a, b) -> Double.compare(scores.get(b), scores.get(a)));
         return found.subList(0, Math.min(2, found.size()));

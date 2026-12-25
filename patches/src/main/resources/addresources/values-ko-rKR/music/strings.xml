@@ -1829,4 +1829,12 @@ LOGIN_INFO"</string>
   <string name="morphe_music_data_saver_audio_quality_entry_app">유튜브 뮤직 설정대로</string>
   <string name="morphe_music_data_saver_about_title">달라지는 점</string>
   <string name="morphe_music_data_saver_about_summary">• 노래는 선택한 음질로, 뮤직비디오는 기본 화질을 정하지 않았다면 240p로 재생\n• 가사는 노래가 시작된 뒤 적은 곳에서만 가져와서 몇 초 늦게 나올 수 있음\n• 다음 곡 가사와 웹 번역·발음 검색은 노래를 다 받은 뒤 시작\n• 움직이는 앨범 표지는 내려받지 않음</string>
+  <string name="morphe_music_lyrics_web_status_searching">웹에서 번역·발음을 찾는 중…</string>
+  <string name="morphe_music_lyrics_web_status_partial">웹: 일부만 일치하는 자료가 있음</string>
+  <string name="morphe_music_lyrics_web_status_missing">웹: 일치하는 자료 없음</string>
+  <string name="morphe_music_lyrics_web_status_refused">웹: 가사 사이트가 요청을 거부함</string>
+  <string name="morphe_music_lyrics_web_status_failed">웹: 찾지 못함 (연결 문제, 나중에 다시 시도)</string>
+  <string name="morphe_music_lyrics_web_status_limited">웹: 모바일 데이터 제한으로 와이파이에서 찾음</string>
+  <string name="morphe_music_lyrics_web_status_translation">웹 번역: %1$s %2$s/%3$s줄</string>
+  <string name="morphe_music_lyrics_web_status_reading">웹 발음: %1$s %2$s/%3$s줄</string>
 </resources>

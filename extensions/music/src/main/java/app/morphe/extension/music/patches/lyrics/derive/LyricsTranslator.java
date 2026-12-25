@@ -288,6 +288,9 @@ public final class LyricsTranslator {
 
         ProcessingProviders.Result ai = deepl
                 ? deepLTranslate(lines, language)
+                : onDevice ? ProcessingProviders.mapOnDevice(lines, part -> ProcessingProviders.mapLines(
+                provider, endpoint, OpenAIClient.renderPrompt(Settings.LYRICS_AI_TRANSLATION_PROMPT.get(),
+                        "translation", language, track.title(), track.artist(), part), part))
                 : ProcessingProviders.mapLines(provider, endpoint, OpenAIClient.renderPrompt(
                 Settings.LYRICS_AI_TRANSLATION_PROMPT.get(), "translation",
                 language, track.title(), track.artist(), lines), lines);

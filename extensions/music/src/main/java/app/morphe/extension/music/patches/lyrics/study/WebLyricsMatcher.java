@@ -624,7 +624,7 @@ public final class WebLyricsMatcher {
     }
 
     /** What two copies of a line have in common: no spacing, punctuation, width or furigana. */
-    static String key(String text) {
+    public static String key(String text) {
         final String plain = Normalizer.normalize(KANA_IN_BRACKETS.matcher(text).replaceAll(""), Normalizer.Form.NFKC);
         return NOT_TEXT.matcher(plain).replaceAll("").toLowerCase(Locale.ROOT);
     }
