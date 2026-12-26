@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Three dots, drawn for the button that holds the less used lyrics buttons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="@android:color/white"
+      android:pathData="M 3,12 a 2,2 0 1,0 4,0 a 2,2 0 1,0 -4,0 Z M 10,12 a 2,2 0 1,0 4,0 a 2,2 0 1,0 -4,0 Z M 17,12 a 2,2 0 1,0 4,0 a 2,2 0 1,0 -4,0 Z" />
+</vector>

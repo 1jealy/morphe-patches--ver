@@ -103,6 +103,21 @@ final class StudyWordPopup extends LinearLayout {
         return popup;
     }
 
+    /** An empty bubble for {@link #addItem}. */
+    static StudyWordPopup ofMenu(Context context) {
+        return new StudyWordPopup(context);
+    }
+
+    void addItem(String label, Runnable action) {
+        final TextView item = CustomDialog.createText(getContext(), label, 16);
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setMinHeight(Dim.dp48);
+        item.setBackgroundResource(ThemeUtils.getThemeResourceId(
+                getContext(), android.R.attr.selectableItemBackground));
+        item.setOnClickListener(v -> action.run());
+        addView(item, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+    }
+
     private void addWord(LineWord word) {
         final LinearLayout head = views.row();
         head.setBaselineAligned(true);

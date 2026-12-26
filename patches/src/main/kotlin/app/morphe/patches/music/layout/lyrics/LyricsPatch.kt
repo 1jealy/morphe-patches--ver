@@ -151,7 +151,7 @@ val lyricsPatch = patch(
                 )
                 copyResources(
                     "lyricsstudybutton",
-                    ResourceGroup("drawable", "morphe_lyrics_study.xml")
+                    ResourceGroup("drawable", "morphe_lyrics_study.xml", "morphe_lyrics_more.xml")
                 )
                 // The dictionaries of the study screen, which work without a connection.
                 STUDY_DATA_FILES.forEach { name ->
@@ -352,6 +352,7 @@ val lyricsPatch = patch(
                         selectable = true,
                         dependency = "morphe_music_lyrics_enabled"
                     ),
+                    SwitchPreference("morphe_music_lyrics_compact_buttons", summary = true),
                     SwitchPreference("morphe_music_lyrics_show_copy_button", summary = true),
                     SwitchPreference("morphe_music_lyrics_show_refresh_button", summary = true),
                     SwitchPreference("morphe_music_lyrics_show_translate_button", summary = true),

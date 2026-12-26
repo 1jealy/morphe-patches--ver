@@ -358,6 +358,32 @@ Second \"item\" text"</string>
   <string name="morphe_music_playlist_track_tap_action_entry_add_to_queue">선택한 트랙을 현재 재생목록에 추가</string>
   <!-- 'Added to queue' should be translated using the same localized wording YouTube Music displays for the toast. -->
   <string name="morphe_music_playlist_track_tap_added_to_queue">대기열에 추가되었습니다</string>
+  <!-- interaction.playlistedit.playlistEditPatch -->
+  <string name="morphe_music_playlist_edit_title">재생목록 여러 곡 편집</string>
+  <string name="morphe_music_playlist_edit_summary">재생목록 메뉴에 여러 곡을 골라 한 번에 빼거나 옮기는 항목을 추가합니다</string>
+  <string name="morphe_music_playlist_edit_menu">여러 곡 편집</string>
+  <string name="morphe_music_playlist_edit_search">제목이나 가수로 찾기</string>
+  <string name="morphe_music_playlist_edit_loading">곡을 불러오는 중: %s곡</string>
+  <string name="morphe_music_playlist_edit_load_failed">곡을 불러오지 못했습니다. 재생목록을 한 번 연 뒤 다시 시도해 주세요</string>
+  <string name="morphe_music_playlist_edit_retry">다시 시도</string>
+  <string name="morphe_music_playlist_edit_signed_out">로그인하고 재생목록을 한 번 연 뒤 이용해 주세요</string>
+  <string name="morphe_music_playlist_edit_hint">%s곡. 눌러서 선택하고, 길게 누르면 그 곡까지 한 번에 선택합니다</string>
+  <string name="morphe_music_playlist_edit_selected">%1$s곡 중 %2$s곡 선택</string>
+  <string name="morphe_music_playlist_edit_all">전체 선택</string>
+  <string name="morphe_music_playlist_edit_none">선택 해제</string>
+  <string name="morphe_music_playlist_edit_repeated">중복 곡 선택</string>
+  <string name="morphe_music_playlist_edit_no_repeated">중복된 곡이 없습니다</string>
+  <string name="morphe_music_playlist_edit_move">옮기기</string>
+  <string name="morphe_music_playlist_edit_move_hint">%s곡을 옮깁니다. 옮길 자리의 곡을 누르면 그 위로 갑니다</string>
+  <string name="morphe_music_playlist_edit_top">맨 위로</string>
+  <string name="morphe_music_playlist_edit_bottom">맨 아래로</string>
+  <string name="morphe_music_playlist_edit_cancel">취소</string>
+  <string name="morphe_music_playlist_edit_remove">빼기</string>
+  <string name="morphe_music_playlist_edit_remove_confirm">선택한 %s곡을 재생목록에서 뺄까요?</string>
+  <string name="morphe_music_playlist_edit_saving">저장하는 중</string>
+  <string name="morphe_music_playlist_edit_removed">%s곡을 뺐습니다. 재생목록 화면을 아래로 당기면 새로고침됩니다</string>
+  <string name="morphe_music_playlist_edit_moved">%s곡을 옮겼습니다. 재생목록 화면을 아래로 당기면 새로고침됩니다</string>
+  <string name="morphe_music_playlist_edit_failed">재생목록을 바꾸지 못했습니다. 직접 만든 재생목록만 편집할 수 있습니다</string>
   <!-- layout.playlisttags.playlistTagsPatch -->
   <string name="morphe_music_playlist_tags_screen_title">재생목록 태그</string>
   <string name="morphe_music_playlist_tags_screen_summary">재생목록에 태그를 지정하고 태그별로 라이브러리를 필터링하세요</string>
@@ -877,6 +903,13 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_tap_to_seek_summary">가사 한 줄을 탭하면 노래의 해당 부분으로 이동합니다. 길게 탭하면 손가락이 위치한 단어를 복사하고, 단어 위가 아닌 곳을 길게 탭하면 해당 줄 전체가 복사됩니다. \'가사 선택을 위해 길게 누르기\'가 활성화된 경우 가사 선택 창이 열립니다. 비활성화하면 두 제스처 모두 사용할 수 없습니다</string>
   <string name="morphe_music_lyrics_show_section_title">섹션 태그 표시하기</string>
   <string name="morphe_music_lyrics_show_section_summary">가사에 절 또는 후렴과 같은 작은 태그를 붙여 각 새로운 섹션을 표시합니다.</string>
+  <string name="morphe_music_lyrics_compact_buttons_title">버튼 줄이기</string>
+  <string name="morphe_music_lyrics_compact_buttons_summary">가사 아래에 번역과 발음만 남기고, 나머지 버튼은 더보기 버튼 하나에 모읍니다</string>
+  <string name="morphe_music_lyrics_more">더보기</string>
+  <string name="morphe_music_lyrics_more_next">다른 가사로 바꾸기</string>
+  <string name="morphe_music_lyrics_more_search">가사 검색</string>
+  <string name="morphe_music_lyrics_more_copy">가사 복사</string>
+  <string name="morphe_music_lyrics_more_save">가사 파일로 저장</string>
   <string name="morphe_music_lyrics_show_copy_button_title">복사 버튼 표시하기</string>
   <string name="morphe_music_lyrics_show_copy_button_summary">탭하여 표시된 가사를 복사하고, 길게 탭하여 원본 소스와 TTML 파일을 저장하세요</string>
   <string name="morphe_music_lyrics_long_press_share_mode_title">가사 선택을 위해 길게 누르기</string>

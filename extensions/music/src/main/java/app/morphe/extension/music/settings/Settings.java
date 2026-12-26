@@ -138,6 +138,9 @@ public class Settings extends SharedYouTubeSettings {
     public static final StringSetting PLAYLIST_TAGS_DATA = new StringSetting("morphe_music_playlist_tags_data", "");
     public static final StringSetting PLAYLIST_TAGS_KNOWN_PLAYLISTS = new StringSetting("morphe_music_playlist_tags_known_playlists", "", false, ImportExport.EXCLUDE);
 
+    // Playlist editor
+    public static final BooleanSetting PLAYLIST_EDIT = new BooleanSetting("morphe_music_playlist_edit", TRUE);
+
     // Settings menu filter
     public static final StringSetting SETTINGS_MENU_FILTER_STRINGS = new StringSetting("morphe_music_settings_menu_filter_strings", "", true);
     public static final StringSetting SETTINGS_MENU_FILTER_DISCOVERED = new StringSetting("morphe_music_settings_menu_filter_discovered", "", true, ImportExport.EXCLUDE);
@@ -169,6 +172,8 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting LYRICS_TAP_TO_SEEK = new BooleanSetting("morphe_music_lyrics_tap_to_seek", TRUE, false, parent(LYRICS_ENABLED));
     /** A tap on a Japanese word shows what it means. Next to the words, a tap still seeks. */
     public static final BooleanSetting LYRICS_TAP_WORD = new BooleanSetting("morphe_music_lyrics_tap_word", TRUE, false, parent(LYRICS_ENABLED));
+    /** Leaves the translation and the reading below the lyrics, and puts the other buttons in a menu. */
+    public static final BooleanSetting LYRICS_COMPACT_BUTTONS = new BooleanSetting("morphe_music_lyrics_compact_buttons", TRUE, false, parent(LYRICS_ENABLED));
     public static final BooleanSetting LYRICS_SHOW_COPY_BUTTON = new BooleanSetting("morphe_music_lyrics_show_copy_button", TRUE, false, parent(LYRICS_ENABLED));
     public static final BooleanSetting LYRICS_LONG_PRESS_SHARE_MODE = new BooleanSetting("morphe_music_lyrics_long_press_share_mode", TRUE, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_TAP_TO_SEEK)));
     public static final BooleanSetting LYRICS_SHOW_CURRENT_BUTTON = new BooleanSetting("morphe_music_lyrics_show_current_button", TRUE, false, parent(LYRICS_ENABLED));

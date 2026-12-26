@@ -197,6 +197,7 @@ public final class LyricsPanelView extends FrameLayout
     /** Shows the pronunciation above each line, which the app's own romanize icon does. */
     private static final String APP_ROMANIZE_ICON = "morphe_yt_romanize";
     private static final String STUDY_ICON = "morphe_lyrics_study";
+    private static final String MORE_ICON = "morphe_lyrics_more";
 
     /** Own icon, because the app ships no crosshair icon of its own. */
     private static final String APP_TARGET_ICON = "morphe_yt_crosshair";
@@ -3091,6 +3092,10 @@ public final class LyricsPanelView extends FrameLayout
                 ? lineViews.get(primaryActiveIndex) : null;
         popup.place(getWidth(), Math.round(lineAt[0] - panelAt[0] + lineView.lastTouchX * lineView.getScaleX()),
                 spanOf(lineView, panelAt[1]), singing == null ? null : spanOf(singing, panelAt[1]), free);
+        showPopup(popup);
+    }
+
+    private void showPopup(StudyWordPopup popup) {
         wordPopup = popup;
         addView(popup);
         popup.setAlpha(0f);
@@ -5363,6 +5368,7 @@ public final class LyricsPanelView extends FrameLayout
         }
         hiddenToolbarButtons.clear();
         updateDuetPaletteButtonVisibility();
+        normalizeButtonRowSpacing();
     }
 
     // Also the cancel button while a run is going, so one tap has to know whether it starts or
@@ -7299,7 +7305,8 @@ public final class LyricsPanelView extends FrameLayout
     }
 
     private void createToolbarButtons() {
-        copyView = createToolbarButton(buttonRow, Settings.LYRICS_SHOW_COPY_BUTTON.get(),
+        final boolean compact = Settings.LYRICS_COMPACT_BUTTONS.get();
+        copyView = createToolbarButton(buttonRow, !compact && Settings.LYRICS_SHOW_COPY_BUTTON.get(),
                 COPY_ICON,
                 view -> onCopyClicked(),
                 view -> {
@@ -7329,7 +7336,7 @@ public final class LyricsPanelView extends FrameLayout
                 },
                 true);
 
-        studyView = createToolbarButton(buttonRow, Settings.LYRICS_SHOW_STUDY_BUTTON.get(),
+        studyView = createToolbarButton(buttonRow, !compact && Settings.LYRICS_SHOW_STUDY_BUTTON.get(),
                 STUDY_ICON,
                 view -> onStudyClicked(),
                 view -> {
@@ -7341,7 +7348,7 @@ public final class LyricsPanelView extends FrameLayout
             studyView.setContentDescription(str("morphe_music_lyrics_study_title"));
         }
 
-        refreshView = createToolbarButton(buttonRow, Settings.LYRICS_SHOW_REFRESH_BUTTON.get(),
+        refreshView = createToolbarButton(buttonRow, !compact && Settings.LYRICS_SHOW_REFRESH_BUTTON.get(),
                 REFRESH_ICON,
                 view -> onRefreshClicked(),
                 view -> {
@@ -7350,7 +7357,7 @@ public final class LyricsPanelView extends FrameLayout
                 },
                 true);
 
-        duetPaletteView = createToolbarButton(buttonRow, true,
+        duetPaletteView = createToolbarButton(buttonRow, !compact,
                 DUET_PALETTE_ICON,
                 view -> onDuetPaletteClicked(),
                 view -> {
@@ -7363,7 +7370,70 @@ public final class LyricsPanelView extends FrameLayout
         }
         updateDuetPaletteButtonVisibility();
         updateDuetPaletteButtonLook(LyricsDuetColors.isEnabled());
+        if (compact) {
+            createMoreButton();
+        }
         normalizeButtonRowSpacing();
+    }
+
+    /** One button for the others, which also shows what they have to say, such as that the lyrics were copied. */
+    private void createMoreButton() {
+        final TextView more = createToolbarButton(buttonRow, true, MORE_ICON,
+                view -> openMoreMenu(view),
+                view -> {
+                    openMoreMenu(view);
+                    return true;
+                },
+                true);
+        more.setContentDescription(str("morphe_music_lyrics_more"));
+        if (Settings.LYRICS_SHOW_COPY_BUTTON.get()) {
+            copyView = more;
+        }
+        if (Settings.LYRICS_SHOW_REFRESH_BUTTON.get()) {
+            refreshView = more;
+        }
+    }
+
+    private void openMoreMenu(View button) {
+        // The touch that closed the menu is on its button, so it is not opened again.
+        if (popupClosedByTouch == lastTouchDownTime) {
+            return;
+        }
+        final StudyWordPopup menu = StudyWordPopup.ofMenu(getContext());
+        final Lyrics current = lyrics;
+        if (Settings.LYRICS_SHOW_STUDY_BUTTON.get()) {
+            addMoreItem(menu, "morphe_music_lyrics_study_title", this::onStudyClicked);
+        }
+        if (Settings.LYRICS_SHOW_REFRESH_BUTTON.get()) {
+            addMoreItem(menu, "morphe_music_lyrics_more_next", this::onRefreshClicked);
+            addMoreItem(menu, "morphe_music_lyrics_more_search", this::onRefreshLongPressed);
+        }
+        if (Settings.LYRICS_SHOW_COPY_BUTTON.get() && current != null && !current.isEmpty()) {
+            addMoreItem(menu, "morphe_music_lyrics_more_copy", this::onCopyClicked);
+            addMoreItem(menu, "morphe_music_lyrics_more_save", this::onCopyLongPressed);
+        }
+        if (isDuetPaletteVisibleForCurrentLyrics()) {
+            addMoreItem(menu, "morphe_music_lyrics_duet_palette", this::openDuetPaletteSheet);
+        }
+        if (menu.getChildCount() == 0) {
+            return;
+        }
+        closeWordPopup(false);
+        final int[] panelAt = new int[2];
+        final int[] buttonAt = new int[2];
+        getLocationInWindow(panelAt);
+        button.getLocationInWindow(buttonAt);
+        final PopupPlace.Span at = spanOf(button, panelAt[1]);
+        menu.place(getWidth(), buttonAt[0] - panelAt[0] + button.getWidth() / 2, at, null,
+                new PopupPlace.Span(Dim.dp8, at.top()));
+        showPopup(menu);
+    }
+
+    private void addMoreItem(StudyWordPopup menu, String label, Runnable action) {
+        menu.addItem(str(label), () -> {
+            closeWordPopup(true);
+            action.run();
+        });
     }
 
     void normalizeButtonRowSpacing() {
