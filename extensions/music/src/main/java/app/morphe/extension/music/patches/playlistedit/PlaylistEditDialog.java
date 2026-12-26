@@ -11,9 +11,13 @@ package app.morphe.extension.music.patches.playlistedit;
 
 import static app.morphe.extension.shared.StringRef.str;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
+import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
 import android.widget.Button;
@@ -42,12 +46,17 @@ import app.morphe.extension.shared.ui.Dim;
 /** The songs of a playlist, to select several and take them out or move them together. */
 final class PlaylistEditDialog {
 
+    private static final int SCROLL_EDGE_DP = 64;
+    private static final int MAX_SCROLL_DP_PER_SECOND = 700;
+    private static final int MAX_FRAME_MILLISECONDS = 32;
+
     private final Context context;
     private final String playlistId;
     private final CustomDialog dialog;
     private final TextView status;
     private final LinearLayout tools;
     private final LinearLayout actions;
+    private final ListView list;
     private final SongAdapter adapter = new SongAdapter();
 
     private List<Song> songs = List.of();
@@ -57,6 +66,18 @@ final class PlaylistEditDialog {
     /** Where a long press selects from. */
     @Nullable
     private Song lastTapped;
+    /** The row that was held, from where dragging selects. Negative if none is held. */
+    private int heldRow = -1;
+    private boolean dragging;
+    private int dragEnd;
+    private float dragY;
+    private boolean scrolling;
+    private long scrolledAt;
+    /** The part of a pixel that is left from the last frame. */
+    private float scrollRest;
+    /** What was selected before dragging, which stays selected. */
+    private final Set<String> selectedBefore = new HashSet<>();
+    private final Runnable scrollWhileDragging = this::scrollWhileDragging;
     private boolean busy;
     private boolean moving;
     private boolean failed;
@@ -99,12 +120,13 @@ final class PlaylistEditDialog {
         status.setPadding(0, Dim.dp8, 0, Dim.dp8);
         dialog.addContent(status, wide());
 
-        final ListView list = new ListView(context);
+        list = new ListView(context);
         list.setDivider(null);
         list.setFastScrollEnabled(true);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> onTap(shown.get(position)));
         list.setOnItemLongClickListener((parent, view, position, id) -> onLongPress(position));
+        installDrag();
         dialog.addContent(list, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
         actions = row();
         actions.setPadding(0, Dim.dp8, 0, 0);
@@ -161,20 +183,123 @@ final class PlaylistEditDialog {
         refresh();
     }
 
+    /** Dragging selects from this row on. Letting go without dragging selects from the last tapped row to here. */
     private boolean onLongPress(int position) {
         if (busy || moving) {
             return true;
         }
-        final Song song = shown.get(position);
-        final int from = lastTapped == null ? -1 : shown.indexOf(lastTapped);
-        final int start = from < 0 ? position : Math.min(from, position);
-        final int end = from < 0 ? position : Math.max(from, position);
-        for (int i = start; i <= end; i++) {
+        heldRow = position;
+        dragging = false;
+        selectedBefore.clear();
+        selectedBefore.addAll(selected);
+        selected.add(shown.get(position).setId());
+        // The rest of the screen stays the same until the finger is up, or the rows would move under it.
+        adapter.notifyDataSetChanged();
+        list.requestDisallowInterceptTouchEvent(true);
+        return true;
+    }
+
+    @SuppressLint("ClickableViewAccessibility") // Taps are left to the list.
+    private void installDrag() {
+        final int slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        final float[] downY = new float[1];
+        list.setOnTouchListener((view, event) -> {
+            final int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                downY[0] = event.getY();
+                heldRow = -1;
+                return false;
+            }
+            if (heldRow < 0) {
+                return false;
+            }
+            if (action == MotionEvent.ACTION_MOVE) {
+                dragY = event.getY();
+                if (!dragging && Math.abs(dragY - downY[0]) > slop) {
+                    dragging = true;
+                    dragEnd = heldRow;
+                }
+                if (dragging) {
+                    selectToFinger();
+                    if (!scrolling) {
+                        scrolling = true;
+                        scrolledAt = SystemClock.uptimeMillis();
+                        scrollRest = 0;
+                        scrollWhileDragging();
+                    }
+                }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                // The list has to forget the touch too.
+                final MotionEvent cancel = MotionEvent.obtain(event);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                list.onTouchEvent(cancel);
+                cancel.recycle();
+                endHold(action == MotionEvent.ACTION_UP);
+            }
+            return true;
+        });
+    }
+
+    private void endHold(boolean lifted) {
+        list.removeCallbacks(scrollWhileDragging);
+        scrolling = false;
+        if (!dragging && lifted && lastTapped != null) {
+            final int from = shown.indexOf(lastTapped);
+            if (from >= 0) {
+                selectRange(from, heldRow);
+            }
+        }
+        lastTapped = shown.get(dragging ? dragEnd : heldRow);
+        heldRow = -1;
+        dragging = false;
+        refresh();
+    }
+
+    private void selectToFinger() {
+        final float y = Math.max(0, Math.min(list.getHeight() - 1, dragY));
+        int row = list.pointToPosition(list.getWidth() / 2, Math.round(y));
+        if (row == ListView.INVALID_POSITION) {
+            // Below the last song.
+            row = list.getLastVisiblePosition();
+        }
+        if (row < 0 || row >= shown.size() || row == dragEnd) {
+            return;
+        }
+        dragEnd = row;
+        selected.clear();
+        selected.addAll(selectedBefore);
+        selectRange(heldRow, row);
+        adapter.notifyDataSetChanged();
+    }
+
+    private void selectRange(int from, int to) {
+        for (int i = Math.min(from, to); i <= Math.max(from, to); i++) {
             selected.add(shown.get(i).setId());
         }
-        lastTapped = song;
-        refresh();
-        return true;
+    }
+
+    /** The closer the finger is to an end of the list, the faster it scrolls. */
+    private void scrollWhileDragging() {
+        final float edge = Math.min(Dim.dp(SCROLL_EDGE_DP), list.getHeight() / 4f);
+        final float past = dragY < edge ? dragY - edge : Math.max(0, dragY - (list.getHeight() - edge));
+        if (!dragging || closed || past == 0 || !list.canScrollList(past < 0 ? -1 : 1)) {
+            scrolling = false;
+            return;
+        }
+        // By time, as screens show a different number of frames in a second.
+        final long now = SystemClock.uptimeMillis();
+        final float seconds = Math.min(MAX_FRAME_MILLISECONDS, now - scrolledAt) / 1000f;
+        scrolledAt = now;
+        scrollRest += Math.max(-1, Math.min(1, past / edge)) * Dim.dp(MAX_SCROLL_DP_PER_SECOND) * seconds;
+        final int step = (int) scrollRest;
+        if (step != 0) {
+            scrollRest -= step;
+            list.scrollListBy(step);
+            selectToFinger();
+        }
+        list.postOnAnimation(scrollWhileDragging);
     }
 
     private void confirmRemoval() {

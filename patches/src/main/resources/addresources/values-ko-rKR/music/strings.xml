@@ -367,7 +367,7 @@ Second \"item\" text"</string>
   <string name="morphe_music_playlist_edit_load_failed">곡을 불러오지 못했습니다. 재생목록을 한 번 연 뒤 다시 시도해 주세요</string>
   <string name="morphe_music_playlist_edit_retry">다시 시도</string>
   <string name="morphe_music_playlist_edit_signed_out">로그인하고 재생목록을 한 번 연 뒤 이용해 주세요</string>
-  <string name="morphe_music_playlist_edit_hint">%s곡. 눌러서 선택하고, 길게 누르면 그 곡까지 한 번에 선택합니다</string>
+  <string name="morphe_music_playlist_edit_hint">%s곡. 눌러서 선택하고, 길게 누른 채 끌면 여러 곡을 선택합니다</string>
   <string name="morphe_music_playlist_edit_selected">%1$s곡 중 %2$s곡 선택</string>
   <string name="morphe_music_playlist_edit_all">전체 선택</string>
   <string name="morphe_music_playlist_edit_none">선택 해제</string>

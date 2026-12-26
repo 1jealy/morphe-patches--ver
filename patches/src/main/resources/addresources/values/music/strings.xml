@@ -408,7 +408,7 @@ Pausing crossfade to watch a music video can leave some videos black. Pausing cr
     <string name="morphe_music_playlist_edit_load_failed">The songs could not be loaded. Open the playlist once, then try again</string>
     <string name="morphe_music_playlist_edit_retry">Try again</string>
     <string name="morphe_music_playlist_edit_signed_out">Sign in and open a playlist first</string>
-    <string name="morphe_music_playlist_edit_hint">Songs: %s. Tap to select, hold to select up to there</string>
+    <string name="morphe_music_playlist_edit_hint">Songs: %s. Tap to select, or hold and drag to select several</string>
     <string name="morphe_music_playlist_edit_selected">Songs: %1$s, selected: %2$s</string>
     <string name="morphe_music_playlist_edit_all">Select all</string>
     <string name="morphe_music_playlist_edit_none">Clear selection</string>
