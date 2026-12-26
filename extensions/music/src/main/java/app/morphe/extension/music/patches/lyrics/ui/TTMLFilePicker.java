@@ -52,8 +52,18 @@ public final class TTMLFilePicker extends Fragment {
 
     @Nullable
     private Callback callback;
+    private boolean anyType;
 
     static void pick(Callback callback) {
+        pick(callback, false);
+    }
+
+    /** For files of a type that Android knows no name for, which it would otherwise show as unavailable. */
+    static void pickAny(Callback callback) {
+        pick(callback, true);
+    }
+
+    private static void pick(Callback callback, boolean anyType) {
         try {
             Activity activity = Utils.getActivity();
             if (activity == null || activity.isFinishing()) {
@@ -64,6 +74,7 @@ public final class TTMLFilePicker extends Fragment {
             FragmentManager manager = activity.getFragmentManager();
             TTMLFilePicker picker = new TTMLFilePicker();
             picker.callback = callback;
+            picker.anyType = anyType;
             FragmentTransaction transaction = manager.beginTransaction();
             Fragment existing = manager.findFragmentByTag(FRAGMENT_TAG);
             if (existing != null) {
@@ -88,7 +99,9 @@ public final class TTMLFilePicker extends Fragment {
             Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("*/*");
-            intent.putExtra(Intent.EXTRA_MIME_TYPES, MIME_TYPES);
+            if (!anyType) {
+                intent.putExtra(Intent.EXTRA_MIME_TYPES, MIME_TYPES);
+            }
             startActivityForResult(intent, REQUEST_CODE);
         } catch (Exception ex) {
             Logger.printException(() -> "Could not open the TTML file picker", ex);

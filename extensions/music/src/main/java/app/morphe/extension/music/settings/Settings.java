@@ -236,6 +236,12 @@ public class Settings extends SharedYouTubeSettings {
     public static final StringSetting LYRICS_STUDY_LEVEL = new StringSetting("morphe_music_lyrics_study_level", "0");
     /** Speaks the Japanese word automatically when its answer is revealed during review. */
     public static final BooleanSetting LYRICS_STUDY_REVIEW_AUTO_SPEAK = new BooleanSetting("morphe_music_lyrics_study_review_auto_speak", FALSE);
+    /** Shows a small card with a word of the JLPT level being learned on the lyrics. */
+    public static final BooleanSetting LYRICS_COURSE_CARD = new BooleanSetting("morphe_music_lyrics_course_card", "ko".equals(Locale.getDefault().getLanguage()), false, parent(LYRICS_ENABLED));
+    /** How many new words and kanji the card brings each day. */
+    public static final StringSetting LYRICS_COURSE_NEW_CARDS = new StringSetting("morphe_music_lyrics_course_new_cards", "5", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_COURSE_CARD)));
+    /** How far each word and kanji of the course is, see CourseProgress. */
+    public static final StringSetting LYRICS_COURSE_PROGRESS = new StringSetting("morphe_music_lyrics_course_progress", "");
     public static final StringSetting LYRICS_RUBY_LANGUAGE = new StringSetting("morphe_music_lyrics_ruby_language", "DEFAULT", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
     public static final StringSetting LYRICS_AI_RUBY_PROMPT = new StringSetting("morphe_music_lyrics_ai_ruby_prompt", OpenAIClient.RUBY_PROMPT, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));
 

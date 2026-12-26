@@ -22,6 +22,7 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import app.morphe.extension.music.patches.DataSaverPatch;
@@ -41,7 +42,7 @@ public class LyricsManagerDataSaverTest {
     private final AtomicInteger atOnce = new AtomicInteger();
     private final AtomicInteger mostAtOnce = new AtomicInteger();
 
-    private final class Provider implements LyricsProvider {
+    private class Provider implements LyricsProvider {
         private final String name;
         private final Lyrics lyrics;
 
@@ -166,7 +167,23 @@ public class LyricsManagerDataSaverTest {
                 return null;
             }
         };
-        final List<LyricsProvider> providers = providers(words, null);
+        // Good lyrics end the lookup, so the provider without any has to answer before them.
+        final CountDownLatch answered = new CountDownLatch(1);
+        final List<LyricsProvider> providers = new ArrayList<>();
+        providers.add(new Provider("P0", words) {
+            @Override
+            public FetchResult fetch(TrackInfo track) throws InterruptedException {
+                answered.await();
+                return super.fetch(track);
+            }
+        });
+        providers.add(new Provider("P1", null) {
+            @Override
+            public FetchResult fetch(TrackInfo track) {
+                answered.countDown();
+                return FetchResult.of(null);
+            }
+        });
         providers.add(slow);
         final LookupResult result = LyricsManager.getInstance().fetchForTest(TRACK, providers);
         assertNotNull(result.best());

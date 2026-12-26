@@ -51,6 +51,10 @@ public final class ReviewSchedule {
         return answer(word, answer, 0).due();
     }
 
+    static int days(int step) {
+        return DAYS[step];
+    }
+
     static SavedWord answer(SavedWord word, Answer answer, long today) {
         return switch (answer) {
             case FORGOT -> word.reviewed(0, today, word.lapses() + 1);

@@ -71,7 +71,7 @@ final class LyricsStudyDialog {
     }
 
     enum Tab {
-        LINE, WORDS, KANJI, REVIEW, VOCABULARY
+        LINE, WORDS, KANJI, COURSE, REVIEW, VOCABULARY
     }
 
     /** One view of the screen. It is filled again whenever something on it changes. */
@@ -274,6 +274,7 @@ final class LyricsStudyDialog {
             addTab(Tab.WORDS, "morphe_music_lyrics_study_tab_words", new StudyWordsPage(this));
             addTab(Tab.KANJI, "morphe_music_lyrics_study_tab_kanji", new StudyKanjiListPage(this));
         }
+        addTab(Tab.COURSE, "morphe_music_lyrics_study_tab_course", new StudyCoursePage(this));
         addTab(Tab.REVIEW, "morphe_music_lyrics_study_tab_review", new StudyReviewPage(this));
         addTab(Tab.VOCABULARY, "morphe_music_lyrics_study_tab_vocabulary", new StudyVocabularyPage(this));
     }

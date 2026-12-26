@@ -101,7 +101,7 @@ final class StudyWordsPage extends LyricsStudyDialog.Page {
         final Button allButton = views.addAction(filters, "", !unknownOnly, () -> show(false));
         final LinearLayout level = views.addActions(content);
         views.addAction(level, str("morphe_music_lyrics_study_level", levelName(KnownWords.knownLevel())), false,
-                this::chooseLevel);
+                () -> chooseLevel(dialog, dialog::refresh));
 
         final Runnable updateSummary = () -> {
             int known = 0;
@@ -168,13 +168,13 @@ final class StudyWordsPage extends LyricsStudyDialog.Page {
         dialog.refresh();
     }
 
-    private static String levelName(int level) {
+    static String levelName(int level) {
         return level == 0 ? str("morphe_music_lyrics_study_level_none")
                 : str("morphe_music_lyrics_study_level_up_to", level);
     }
 
     /** Beginners would otherwise have to mark hundreds of words one by one. */
-    private void chooseLevel() {
+    static void chooseLevel(LyricsStudyDialog dialog, Runnable onChosen) {
         final LinearLayout sheet = SheetBottomDialog.createMainLayout(
                 dialog.context, str("morphe_music_lyrics_study_level_title"));
         sheet.addView(CustomDialog.createSecondaryText(
@@ -185,7 +185,7 @@ final class StudyWordsPage extends LyricsStudyDialog.Page {
                     level == KnownWords.knownLevel() ? "✓" : null, () -> {
                         Settings.LYRICS_STUDY_LEVEL.save(Integer.toString(level));
                         shown[0].dismiss();
-                        dialog.refresh();
+                        onChosen.run();
                     }));
         }
         shown[0] = SheetBottomDialog.createSlideDialog(dialog.context, sheet);

@@ -99,9 +99,10 @@ public final class JapaneseDictionary {
      * The entry a word of a line most likely is.
      *
      * @param reading The reading of the base form in hiragana, empty if it is not known.
+     * @param type    Null if it is not known.
      */
     @Nullable
-    public Entry find(String base, String reading, WordType type) {
+    public Entry find(String base, String reading, @Nullable WordType type) {
         List<Entry> found = lookUp(base);
         if (found.isEmpty() && !ScriptDetector.contains(base, Character.UnicodeScript.HAN)) {
             // Lyrics write common words in katakana to stress them.
@@ -123,7 +124,23 @@ public final class JapaneseDictionary {
         return best;
     }
 
-    private static int score(Entry entry, String base, String reading, WordType type) {
+    /** The entry with a number, which {@link StudyLevels} has the numbers of. */
+    synchronized Entry entry(int number) {
+        return parse(entries.line(number));
+    }
+
+    /**
+     * The entry a word of a list most likely is, chosen like the words of a song. Null if there is none
+     * that is read like this. An empty reading fits every entry.
+     */
+    @Nullable
+    Entry findRead(String form, String reading) {
+        final String wanted = KanaRomanizer.toHiragana(reading);
+        final Entry entry = find(form, wanted, null);
+        return entry == null || wanted.isEmpty() || indexOfReading(entry, wanted) >= 0 ? entry : null;
+    }
+
+    private static int score(Entry entry, String base, String reading, @Nullable WordType type) {
         int score = entry.common() ? 4 : 0;
         score += entry.level() > 0 ? 2 : 0;
         score -= entry.uncertain() ? 1 : 0;
@@ -135,7 +152,7 @@ public final class JapaneseDictionary {
             // A word that is mostly written with kanji is rarely the one meant by kana.
             score += entry.usuallyKana() || entry.spellings().isEmpty() ? 4 : 0;
         }
-        for (char kind : kindsOf(type).toCharArray()) {
+        for (char kind : (type == null ? "" : kindsOf(type)).toCharArray()) {
             if (entry.kinds().indexOf(kind) >= 0) {
                 // The first part of speech is the one the word is known for.
                 return score + (entry.kinds().charAt(0) == kind ? 9 : 7);

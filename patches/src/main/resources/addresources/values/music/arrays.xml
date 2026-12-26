@@ -340,6 +340,20 @@
         <item>90</item>
         <item>100</item>
     </string-array>
+    <string-array name="morphe_music_lyrics_course_new_cards_entries">
+        <item>@string/morphe_music_lyrics_course_new_cards_3</item>
+        <item>@string/morphe_music_lyrics_course_new_cards_5</item>
+        <item>@string/morphe_music_lyrics_course_new_cards_10</item>
+        <item>@string/morphe_music_lyrics_course_new_cards_15</item>
+        <item>@string/morphe_music_lyrics_course_new_cards_20</item>
+    </string-array>
+    <string-array name="morphe_music_lyrics_course_new_cards_entry_values">
+        <item>3</item>
+        <item>5</item>
+        <item>10</item>
+        <item>15</item>
+        <item>20</item>
+    </string-array>
     <string-array name="morphe_music_lyrics_alignment_mode_entries">
         <item>@string/morphe_music_lyrics_alignment_default</item>
         <item>@string/morphe_music_lyrics_alignment_same_side</item>

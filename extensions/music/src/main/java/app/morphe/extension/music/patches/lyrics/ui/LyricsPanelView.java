@@ -383,6 +383,7 @@ public final class LyricsPanelView extends FrameLayout
     /** What the last tapped word means. Null if it is not on screen. */
     @Nullable
     private StudyWordPopup wordPopup;
+    private final CourseCard courseCard;
     /** The lyrics wait for the popup without looking like they do when the user scrolls them. */
     private boolean popupHoldsScroll;
     /** The touch that closed the popup, which does nothing else unless it is on another word. */
@@ -1006,6 +1007,9 @@ public final class LyricsPanelView extends FrameLayout
         shareBarParams.bottomMargin = Dim.dp32;
         addView(shareSelectionBar, shareBarParams);
 
+        courseCard = new CourseCard(context);
+        addView(courseCard, CourseCard.startParams());
+
         setFocusableInTouchMode(true);
 
         jumpToCurrentView = new TextView(context);
@@ -1330,8 +1334,9 @@ public final class LyricsPanelView extends FrameLayout
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-            touchStartedOnPopup = isTouchOnWordPopup(event);
-            if (wordPopup != null && !touchStartedOnPopup) {
+            final boolean onWordPopup = isTouchOnWordPopup(event);
+            touchStartedOnPopup = onWordPopup || courseCard.isTouched(event);
+            if (wordPopup != null && !onWordPopup) {
                 popupClosedByTouch = event.getDownTime();
                 closeWordPopup(true);
             }
@@ -1825,6 +1830,7 @@ public final class LyricsPanelView extends FrameLayout
                     }
                     break;
             }
+            updateCourseCard();
             if (newLyrics != null && !newLyrics.isEmpty()) {
                 handler.removeCallbacks(ticker);
                 handler.post(ticker);
@@ -2067,6 +2073,7 @@ public final class LyricsPanelView extends FrameLayout
 
     /** Re-enters the current line after a layout change, e.g. a fullscreen transition. */
     void recenterOnCurrentLineAfterLayout() {
+        post(() -> courseCard.place(this, buttonRow, isFullscreen()));
         post(this::onPanelReopened);
     }
 
@@ -3048,6 +3055,21 @@ public final class LyricsPanelView extends FrameLayout
             });
         });
         return true;
+    }
+
+    /** Not for lyrics that are still loading, which the words of the song are not known of. */
+    void updateCourseCard() {
+        final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
+        courseCard.setBrowsing(followState.isBrowsing());
+        courseCard.showFor(lyrics, track == null ? "" : track.cacheKey());
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (changed) {
+            post(() -> courseCard.place(this, buttonRow, isFullscreen()));
+        }
     }
 
     private void openWordPopup(LyricsLineView lineView, StudyWordPopup popup) {
@@ -5904,6 +5926,7 @@ public final class LyricsPanelView extends FrameLayout
 
     private void showJumpToCurrentButton() {
         if (lyrics == null || !lyrics.synced()) return;
+        courseCard.setBrowsing(true);
         if (Settings.LYRICS_SHOW_CURRENT_BUTTON.get()) {
             if (jumpToCurrentView.getParent() == this) {
                 jumpToCurrentView.bringToFront();
@@ -5919,6 +5942,7 @@ public final class LyricsPanelView extends FrameLayout
     }
 
     private void hideJumpToCurrentButton() {
+        courseCard.setBrowsing(false);
         jumpToCurrentView.animate().cancel();
         jumpToCurrentView.setAlpha(0f);
         jumpToCurrentView.setVisibility(GONE);
@@ -6213,6 +6237,7 @@ public final class LyricsPanelView extends FrameLayout
             shareSelection.clear();
             shareSelectionBar.animate().cancel();
             shareSelectionBar.setVisibility(GONE);
+            courseCard.setBlocked(false);
         }
         exitBrowsing();
         // Removing the rows clamps the scroll position on the next layout, which is no user scroll.
@@ -7446,6 +7471,7 @@ public final class LyricsPanelView extends FrameLayout
         hideTemporaryOffsetUi();
 
         buttonRow.setVisibility(GONE);
+        courseCard.setBlocked(true);
         updateShareSelectionBarState();
         shareSelectionBar.animate().cancel();
         shareSelectionBar.setAlpha(0f);
@@ -7492,6 +7518,7 @@ public final class LyricsPanelView extends FrameLayout
 
         shareSelectionBar.animate().cancel();
         shareSelectionBar.setVisibility(GONE);
+        courseCard.setBlocked(false);
         buttonRow.setAlpha(1f);
         updateButtonRowVisibility();
         restoreOffsetRulerIfNeeded();

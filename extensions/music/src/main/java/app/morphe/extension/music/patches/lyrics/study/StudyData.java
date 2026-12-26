@@ -67,7 +67,16 @@ public final class StudyData {
         return dictionary;
     }
 
+    /** Only needed once to put the course together, so it is not kept. */
+    static StudyLevels levels() throws IOException {
+        return new StudyLevels(readBytes("levels.bin"));
+    }
+
     private static StudyDataFile read(String name) throws IOException {
+        return new StudyDataFile(readBytes(name));
+    }
+
+    private static byte[] readBytes(String name) throws IOException {
         try (InputStream in = source.open(name)) {
             final ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(in.available(), 8192));
             final byte[] buffer = new byte[16 * 1024];
@@ -75,7 +84,7 @@ public final class StudyData {
             while ((count = in.read(buffer)) != -1) {
                 out.write(buffer, 0, count);
             }
-            return new StudyDataFile(out.toByteArray());
+            return out.toByteArray();
         }
     }
 }

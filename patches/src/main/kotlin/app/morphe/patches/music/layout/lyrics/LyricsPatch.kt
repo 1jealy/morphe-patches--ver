@@ -87,8 +87,8 @@ private const val TAB_MODEL_INTERFACE =
 private const val TAB_CONTROLLER_INTERFACE =
     $$"Lapp/morphe/extension/music/patches/lyrics/ui/DeviceLyricsTab$TabControllerAccess;"
 
-/** Read by StudyData of the extension. docs/japanese-study-data/build.py makes them. */
-private val STUDY_DATA_FILES = listOf("words.bin", "entries.bin", "kanji.bin", "strokes.bin")
+/** Read by StudyData of the extension. The scripts in docs/japanese-study-data make them. */
+private val STUDY_DATA_FILES = listOf("words.bin", "entries.bin", "kanji.bin", "strokes.bin", "levels.bin")
 
 private const val LYRICS_PANEL_FILTER =
     "Lapp/morphe/extension/music/patches/components/LyricsPanelFilter;"
@@ -340,6 +340,8 @@ val lyricsPatch = patch(
                 preferences = setOf(
                     SwitchPreference("morphe_music_lyrics_tap_to_seek", summary = true),
                     SwitchPreference("morphe_music_lyrics_tap_word", summary = true),
+                    SwitchPreference("morphe_music_lyrics_course_card", summary = true),
+                    ListPreference("morphe_music_lyrics_course_new_cards"),
                     SwitchPreference("morphe_music_lyrics_long_press_share_mode", summary = true),
                     SwitchPreference("morphe_music_lyrics_keep_screen_on", summary = true),
                     NonInteractivePreference(

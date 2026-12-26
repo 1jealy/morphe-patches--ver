@@ -45,7 +45,8 @@ public final class KnownWords {
             return saved.learned() ? State.KNOWN : State.LEARNING;
         }
         final int knownLevel = knownLevel();
-        return words().contains(key) || knownLevel > 0 && level >= knownLevel ? State.KNOWN : State.UNKNOWN;
+        return words().contains(key) || CourseProgress.isMastered(CourseItems.idOf(Kind.WORD, key))
+                || knownLevel > 0 && level >= knownLevel ? State.KNOWN : State.UNKNOWN;
     }
 
     /** The JLPT level up to which the user knows the words, from 5 to 1. 0 if not chosen. */
