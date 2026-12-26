@@ -221,6 +221,13 @@ public final class Course {
                 Math.min(due, Math.max(0, maxReviews() - day.reviewed())));
     }
 
+    /** What {@link Today#waiting()} is about, without the dictionaries, which take a while to open. */
+    static int waitingReviews() {
+        final long today = ReviewSchedule.today();
+        final long due = CourseProgress.all().values().stream().filter(state -> state.isDue(today)).count();
+        return (int) Math.min(due, Math.max(0, maxReviews() - CourseProgress.day(today).reviewed()));
+    }
+
     private List<Item> due(Map<String, State> states, long today) {
         final List<Item> due = new ArrayList<>();
         for (Map.Entry<String, State> entry : states.entrySet()) {

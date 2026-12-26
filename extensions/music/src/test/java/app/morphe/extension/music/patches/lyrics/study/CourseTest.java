@@ -26,6 +26,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -310,5 +311,44 @@ public class CourseTest {
         assertEquals("a b", read.get(1).form());
         assertEquals(2, read.size());
         assertEquals(1, folder.getRoot().list().length);
+    }
+
+    private static Calendar at(int hour, int minute) {
+        final Calendar calendar = Calendar.getInstance();
+        calendar.set(2026, Calendar.MARCH, 31, hour, minute, 0);
+        calendar.set(Calendar.MILLISECOND, 0);
+        return calendar;
+    }
+
+    @Test
+    public void theReminderComesOnlyOnADayWithoutACard() {
+        Settings.LYRICS_ENABLED.save(true);
+        Settings.LYRICS_COURSE_CARD.save(true);
+        Settings.LYRICS_COURSE_REMINDER.save("20");
+        assertFalse("Never began", CourseReminder.shouldRemind(at(20, 5)));
+
+        final long today = ReviewSchedule.today();
+        CourseProgress.save(Map.of("w1", new State(1, today)), new Day(today - 1, 1, 0));
+        assertTrue(CourseReminder.shouldRemind(at(20, 5)));
+        assertEquals(1, Course.waitingReviews());
+        assertFalse("The alarm came after midnight", CourseReminder.shouldRemind(at(0, 10)));
+        Settings.LYRICS_COURSE_REMINDER.save("off");
+        assertFalse(CourseReminder.shouldRemind(at(20, 5)));
+        Settings.LYRICS_COURSE_REMINDER.save("20");
+        Settings.LYRICS_COURSE_CARD.save(false);
+        assertFalse(CourseReminder.shouldRemind(at(20, 5)));
+        Settings.LYRICS_COURSE_CARD.save(true);
+
+        final Course course = ofWords(3, 5);
+        course.answer(course.next(NO_SONG), Reply.ALREADY);
+        assertFalse("A card was answered", CourseReminder.shouldRemind(at(20, 5)));
+    }
+
+    @Test
+    public void theNextReminderIsTodayOrTomorrow() {
+        assertEquals(at(20, 0).getTimeInMillis(), CourseReminder.nextTime(at(19, 59), 20));
+        final Calendar tomorrow = at(20, 0);
+        tomorrow.add(Calendar.DAY_OF_MONTH, 1);
+        assertEquals(tomorrow.getTimeInMillis(), CourseReminder.nextTime(at(20, 0), 20));
     }
 }

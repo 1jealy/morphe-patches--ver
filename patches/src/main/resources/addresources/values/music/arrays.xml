@@ -354,6 +354,22 @@
         <item>15</item>
         <item>20</item>
     </string-array>
+    <string-array name="morphe_music_lyrics_course_reminder_entries">
+        <item>@string/morphe_music_lyrics_course_reminder_8</item>
+        <item>@string/morphe_music_lyrics_course_reminder_12</item>
+        <item>@string/morphe_music_lyrics_course_reminder_18</item>
+        <item>@string/morphe_music_lyrics_course_reminder_20</item>
+        <item>@string/morphe_music_lyrics_course_reminder_22</item>
+        <item>@string/morphe_music_lyrics_course_reminder_off</item>
+    </string-array>
+    <string-array name="morphe_music_lyrics_course_reminder_entry_values">
+        <item>8</item>
+        <item>12</item>
+        <item>18</item>
+        <item>20</item>
+        <item>22</item>
+        <item>off</item>
+    </string-array>
     <string-array name="morphe_music_lyrics_alignment_mode_entries">
         <item>@string/morphe_music_lyrics_alignment_default</item>
         <item>@string/morphe_music_lyrics_alignment_same_side</item>

@@ -261,6 +261,8 @@ public final class LyricsPanelInstaller {
                 panelView.applyToolbarButtonSettings();
             } else if (Settings.LYRICS_COURSE_CARD.key.equals(key)) {
                 panelView.updateCourseCard();
+            } else if (Settings.LYRICS_COURSE_HIDE_ANSWER.key.equals(key)) {
+                panelView.updateHiddenAnswer();
             } else if (Settings.LYRICS_SHOW_CURRENT_BUTTON.key.equals(key)) {
                 panelView.applyCurrentButtonSetting();
             } else if (Settings.LYRICS_SHOW_FULLSCREEN_BUTTON.key.equals(key)) {

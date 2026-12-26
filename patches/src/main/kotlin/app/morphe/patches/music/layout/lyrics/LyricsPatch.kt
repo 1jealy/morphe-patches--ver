@@ -39,6 +39,7 @@ import app.morphe.patches.music.misc.proto.elementProtoParserHookPatch
 import app.morphe.patches.music.misc.settings.PreferenceScreen
 import app.morphe.patches.music.misc.settings.settingsPatch
 import app.morphe.patches.music.shared.Constants.COMPATIBILITY_YOUTUBE_MUSIC
+import app.morphe.patches.music.shared.MusicActivityOnCreateFingerprint
 import app.morphe.patches.music.video.information.musicVideoInformationPatch
 import app.morphe.patches.shared.misc.assistant.settingsAssistantManifestPatch
 import app.morphe.patches.shared.misc.fix.proto.addSerializedCommandResolver
@@ -79,6 +80,8 @@ private const val LYRICS_COMMAND_RESOLVER =
 internal const val PANEL_INSTALLER_CLASS = "Lapp/morphe/extension/music/patches/lyrics/ui/LyricsPanelInstaller;"
 private const val LOCKSCREEN_CLASS = "Lapp/morphe/extension/music/patches/lyrics/session/LockScreenLyrics;"
 private const val MINIPLAYER_LYRICS_CLASS = "Lapp/morphe/extension/music/patches/lyrics/session/MiniplayerLyrics;"
+private const val COURSE_REMINDER_CLASS =
+    "Lapp/morphe/extension/music/patches/lyrics/study/CourseReminder;"
 private const val DEVICE_LYRICS_TAB_CLASS = "Lapp/morphe/extension/music/patches/lyrics/ui/DeviceLyricsTab;"
 private const val TABS_BUILDER_INTERFACE =
     $$"Lapp/morphe/extension/music/patches/lyrics/ui/DeviceLyricsTab$TabsBuilderAccess;"
@@ -115,6 +118,38 @@ private val textToSpeechQueryPatch = patch {
     }
 }
 
+/** The alarm of the word cards, which has to be set again after the phone restarts. */
+private val courseReminderManifestPatch = patch {
+    execute {
+        resourceXml("AndroidManifest.xml").use { manifest ->
+            listOf(
+                "android.permission.POST_NOTIFICATIONS",
+                "android.permission.RECEIVE_BOOT_COMPLETED",
+            ).forEach { permission ->
+                if (manifest.elements("uses-permission").none { it.attribute("android:name") == permission }) {
+                    manifest.root.appendChild("uses-permission") {
+                        setAttribute("android:name", permission)
+                    }
+                }
+            }
+            manifest.elements("application").first().appendChild("receiver") {
+                setAttribute("android:name", "app.morphe.extension.music.patches.lyrics.study.CourseReminder")
+                setAttribute("android:exported", "false")
+                appendChild("intent-filter") {
+                    listOf(
+                        "android.intent.action.BOOT_COMPLETED",
+                        "android.intent.action.MY_PACKAGE_REPLACED",
+                    ).forEach { name ->
+                        appendChild("action") {
+                            setAttribute("android:name", name)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 val lyricsPatch = patch(
     name = "Third-party lyrics",
     description = "Adds synced lyrics from 20+ providers with word-sync karaoke, translation, " +
@@ -133,6 +168,7 @@ val lyricsPatch = patch(
         // Gemini Nano on-device lyrics need the AICore / network permissions at runtime.
         settingsAssistantManifestPatch(),
         textToSpeechQueryPatch,
+        courseReminderManifestPatch,
         // The copy, romanize, and jump-to-current buttons need their icons whether
         // the patches that own these resources are applied.
         patch {
@@ -342,6 +378,8 @@ val lyricsPatch = patch(
                     SwitchPreference("morphe_music_lyrics_tap_word", summary = true),
                     SwitchPreference("morphe_music_lyrics_course_card", summary = true),
                     ListPreference("morphe_music_lyrics_course_new_cards"),
+                    SwitchPreference("morphe_music_lyrics_course_hide_answer", summary = true),
+                    ListPreference("morphe_music_lyrics_course_reminder"),
                     SwitchPreference("morphe_music_lyrics_long_press_share_mode", summary = true),
                     SwitchPreference("morphe_music_lyrics_keep_screen_on", summary = true),
                     NonInteractivePreference(
@@ -708,6 +746,11 @@ val lyricsPatch = patch(
         PlayVideoFingerprint.method.addInstruction(
             0,
             "invoke-static {}, $EXTENSION_CLASS->onPlayVideo()V",
+        )
+
+        MusicActivityOnCreateFingerprint.method.addInstruction(
+            0,
+            "invoke-static { p0 }, $COURSE_REMINDER_CLASS->onActivityCreate(Landroid/app/Activity;)V",
         )
 
         // Save the lyrics of downloaded songs, videos, albums and playlists.

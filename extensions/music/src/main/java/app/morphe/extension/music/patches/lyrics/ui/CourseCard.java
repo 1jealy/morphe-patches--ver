@@ -23,9 +23,12 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import app.morphe.extension.music.patches.lyrics.model.Lyrics;
 import app.morphe.extension.music.patches.lyrics.model.LyricsLine;
@@ -36,6 +39,7 @@ import app.morphe.extension.music.patches.lyrics.study.Course.Card;
 import app.morphe.extension.music.patches.lyrics.study.Course.Reply;
 import app.morphe.extension.music.patches.lyrics.study.CourseItems;
 import app.morphe.extension.music.patches.lyrics.study.CourseItems.Item;
+import app.morphe.extension.music.patches.lyrics.study.CourseReminder;
 import app.morphe.extension.music.patches.lyrics.study.JapaneseSpeaker;
 import app.morphe.extension.music.patches.lyrics.study.SongVocabulary;
 import app.morphe.extension.music.patches.lyrics.study.SongVocabulary.SongWord;
@@ -59,17 +63,41 @@ final class CourseCard extends LinearLayout {
     private static final int MAX_KANJI = 3;
     private static final long DONE_MILLISECONDS = 5000;
 
-    /** What of the course is in a song, and in which line. */
-    private record Found(@Nullable Course course, Map<String, String> song, @Nullable Card card) {
+    /** The lyrics the card is on. Lines are counted as in {@link Lyrics#lines()}. */
+    interface Host {
+        /** Called when {@link #askedLines()} may have changed. */
+        void onAskedLinesChanged();
+
+        boolean canPlay(int line);
+
+        void play(int line);
+    }
+
+    /**
+     * What of the course is in a song, by {@link Item#id()}.
+     *
+     * @param texts The first line each is in.
+     * @param lines All the lines each is in.
+     */
+    private record SongItems(Map<String, String> texts, Map<String, List<Integer>> lines) {
+        static final SongItems NONE = new SongItems(Map.of(), Map.of());
+
+        List<Integer> linesOf(Card card) {
+            return lines.getOrDefault(card.item().id(), List.of());
+        }
+    }
+
+    private record Found(Course course, SongItems song, @Nullable Card card) {
     }
 
     private final StudyViews views;
+    private final Host host;
     private final Runnable hideDone = () -> show(null);
     @Nullable
     private JapaneseSpeaker speaker;
     @Nullable
     private Course course;
-    private Map<String, String> song = Map.of();
+    private SongItems song = SongItems.NONE;
     @Nullable
     private Card card;
     private boolean answerShown;
@@ -86,8 +114,9 @@ final class CourseCard extends LinearLayout {
     private boolean browsing;
     private boolean fullscreen;
 
-    CourseCard(Context context) {
+    CourseCard(Context context, Host host) {
         super(context);
+        this.host = host;
         views = new StudyViews(context);
         setOrientation(VERTICAL);
         setPadding(Dim.dp16, Dim.dp8, Dim.dp8, Dim.dp8);
@@ -121,8 +150,8 @@ final class CourseCard extends LinearLayout {
             try {
                 final Course loaded = Course.get();
                 if (loaded != null) {
-                    final Map<String, String> found = japanese ? songItems(texts) : Map.of();
-                    result = new Found(loaded, found, loaded.next(found));
+                    final SongItems found = japanese ? songItems(texts) : SongItems.NONE;
+                    result = new Found(loaded, found, loaded.next(found.texts()));
                 }
             } catch (RuntimeException ex) {
                 Logger.printException(() -> "Could not choose a card", ex);
@@ -139,35 +168,43 @@ final class CourseCard extends LinearLayout {
     }
 
     /** Words in the order they are sung, followed by their kanji. */
-    private static Map<String, String> songItems(List<String> texts) {
+    private static SongItems songItems(List<String> texts) {
         final KuromojiTokenizer tokenizer = KuromojiDictStore.tokenizer();
         if (tokenizer == null) {
             // Without the dictionary the words of the song cannot be told apart, but the course goes on.
-            return Map.of();
+            return SongItems.NONE;
         }
         final List<Integer> numbers = new ArrayList<>();
         for (int i = 0; i < texts.size(); i++) {
             numbers.add(i);
         }
-        final Map<String, String> found = new LinkedHashMap<>();
+        final SongItems found = new SongItems(new LinkedHashMap<>(), new HashMap<>());
         final SongVocabulary vocabulary = new SongVocabulary(texts, numbers, tokenizer, StudyData.words());
         for (SongWord word : vocabulary.words()) {
             if (!word.word().grammar()) {
-                found.putIfAbsent(CourseItems.idOf(Kind.WORD, word.word().key()), lineOf(texts, word));
+                add(found, CourseItems.idOf(Kind.WORD, word.word().key()), word.lines(), texts);
             }
         }
         for (SongVocabulary.SongKanji kanji : vocabulary.kanji()) {
-            if (!kanji.words().isEmpty()) {
-                found.putIfAbsent(CourseItems.idOf(Kind.KANJI, kanji.character()),
-                        lineOf(texts, kanji.words().get(0)));
+            final Set<Integer> in = new TreeSet<>();
+            for (SongWord word : kanji.words()) {
+                in.addAll(word.lines());
             }
+            add(found, CourseItems.idOf(Kind.KANJI, kanji.character()), List.copyOf(in), texts);
         }
         return found;
     }
 
-    private static String lineOf(List<String> texts, SongWord word) {
-        final int line = word.lines().isEmpty() ? -1 : word.lines().get(0);
-        return line >= 0 && line < texts.size() ? texts.get(line).trim() : "";
+    private static void add(SongItems to, String id, List<Integer> lines, List<String> texts) {
+        if (!lines.isEmpty() && to.texts().putIfAbsent(id, texts.get(lines.get(0)).trim()) == null) {
+            to.lines().put(id, lines);
+        }
+    }
+
+    /** The lines that would give the answer away. None once it is shown, or while the card is not. */
+    Set<Integer> askedLines() {
+        return card == null || answerShown || getVisibility() != VISIBLE
+                || !Settings.LYRICS_COURSE_HIDE_ANSWER.get() ? Set.of() : Set.copyOf(song.linesOf(card));
     }
 
     void setBlocked(boolean isBlocked) {
@@ -194,6 +231,7 @@ final class CourseCard extends LinearLayout {
         final boolean wide = fullscreen && getParent() instanceof FrameLayout panel
                 && panel.getWidth() > panel.getHeight();
         setVisibility(getChildCount() == 0 || blocked || browsing || wide || track.equals(closedForTrack) ? GONE : VISIBLE);
+        host.onAskedLinesChanged();
     }
 
     /** Called when the size of the panel changes. The line being sung is at the top, so the card is at the bottom. */
@@ -296,7 +334,7 @@ final class CourseCard extends LinearLayout {
         }
         limited(views.addBold(this, item.meaning(), 18), 3);
         if (!card.line().isEmpty()) {
-            limited(views.addSecondary(this, card.line(), 14), 2);
+            addSongLine();
         } else if (!item.example().isEmpty()) {
             limited(views.addSecondary(this, item.example(), 14), 2);
             if (!item.exampleMeaning().isEmpty()) {
@@ -318,6 +356,19 @@ final class CourseCard extends LinearLayout {
         }
     }
 
+    /** The line of the song, which can be heard right away. */
+    private void addSongLine() {
+        final LinearLayout row = views.row();
+        final TextView text = CustomDialog.createSecondaryText(getContext(), card.line(), 14);
+        limited(text, 2);
+        row.addView(text, views.weighted());
+        final List<Integer> in = song.linesOf(card);
+        if (!in.isEmpty() && host.canPlay(in.get(0))) {
+            views.addEntryAction(row, str("morphe_music_lyrics_course_play"), false, () -> host.play(in.get(0)));
+        }
+        addView(row);
+    }
+
     private static void limited(TextView view, int maxLines) {
         view.setMaxLines(maxLines);
         view.setEllipsize(TextUtils.TruncateAt.END);
@@ -329,15 +380,16 @@ final class CourseCard extends LinearLayout {
         if (answered == null || asked == null) {
             return;
         }
-        final Map<String, String> inSong = song;
+        final SongItems inSong = song;
         final int request = ++requestId;
         show(null);
         Utils.runOnBackgroundThread(() -> {
             try {
                 final int before = answered.level();
                 answered.answer(asked, reply);
+                CourseReminder.dismiss();
                 final int level = answered.level();
-                final Card next = answered.next(inSong);
+                final Card next = answered.next(inSong.texts());
                 final Course.Count words = answered.words(level);
                 Utils.runOnMainThread(() -> {
                     if (level < before) {

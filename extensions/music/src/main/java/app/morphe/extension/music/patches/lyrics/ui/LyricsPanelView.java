@@ -1008,7 +1008,27 @@ public final class LyricsPanelView extends FrameLayout
         shareBarParams.bottomMargin = Dim.dp32;
         addView(shareSelectionBar, shareBarParams);
 
-        courseCard = new CourseCard(context);
+        courseCard = new CourseCard(context, new CourseCard.Host() {
+            @Override
+            public void onAskedLinesChanged() {
+                updateHiddenAnswer();
+            }
+
+            @Override
+            public boolean canPlay(int line) {
+                return lyrics != null && lyrics.synced() && line < lyrics.lines().size();
+            }
+
+            @Override
+            public void play(int line) {
+                if (canPlay(line)) {
+                    seekToLyricsTime(lyrics.lines().get(line).startTimeMs(), line);
+                    if (!LyricsManager.getInstance().isPlaying()) {
+                        LyricsFullscreenController.dispatchMediaKey(getContext(), KeyEvent.KEYCODE_MEDIA_PLAY);
+                    }
+                }
+            }
+        });
         addView(courseCard, CourseCard.startParams());
 
         setFocusableInTouchMode(true);
@@ -2579,6 +2599,7 @@ public final class LyricsPanelView extends FrameLayout
         final boolean isSynced;
         final Paint baseLinePaint;
         final OnlyModeState.Mode onlySnap;
+        final Set<Integer> asked;
         final boolean[] isSecFlags;
         final boolean[] lineRightAligned;
         final boolean isDuetSong;
@@ -2623,6 +2644,7 @@ public final class LyricsPanelView extends FrameLayout
             baseLinePaint = createBaseLinePaint(getResources(), textSize);
 
             onlySnap = onlyModeState.mode();
+            asked = askedLines();
             isSecFlags = LyricsSectionTags.secondaryLineFlags(newLyrics.lines());
             lineRightAligned = LyricsLayoutCalc.rightAlignedLines(newLyrics.lines(), isSecFlags);
             boolean duet = false;
@@ -2663,6 +2685,7 @@ public final class LyricsPanelView extends FrameLayout
             LyricsLineView lineView = new LyricsLineView(context);
             final int duetColor = duetPlan.colorForLine(i);
             lineView.setCustomBaseColor(duetColor);
+            lineView.setAnswerHidden(asked.contains(i));
             lineView.setScrollEngine(scrollEngine);
             lineView.setSeekState(seekState);
             lineView.setSecondary(isSec);
@@ -3065,6 +3088,21 @@ public final class LyricsPanelView extends FrameLayout
         courseCard.showFor(lyrics, track == null ? "" : track.cacheKey());
     }
 
+    /** None where the reading or translation is shown instead of the lyrics, as nothing would be left of the line. */
+    private Set<Integer> askedLines() {
+        return onlyModeState.mode() == OnlyModeState.Mode.NONE ? courseCard.askedLines() : Collections.emptySet();
+    }
+
+    /** Hides the reading and translation of the lines the card asks about. */
+    void updateHiddenAnswer() {
+        final Set<Integer> asked = askedLines();
+        for (int i = 0; i < lineViews.size(); i++) {
+            if (lineViews.get(i) instanceof LyricsLineView view) {
+                view.setAnswerHidden(asked.contains(i));
+            }
+        }
+    }
+
     @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
@@ -3405,6 +3443,7 @@ public final class LyricsPanelView extends FrameLayout
             scrollEngine.restoreContainerFlips();
         }
         initialBuildComplete = true;
+        updateHiddenAnswer();
         long curPos = LyricsManager.getInstance().getPositionMs();
         seekState.noteLivePosition(curPos);
         if (!sameContent && !preserveHidePosition) {

@@ -245,6 +245,10 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting LYRICS_COURSE_CARD = new BooleanSetting("morphe_music_lyrics_course_card", "ko".equals(Locale.getDefault().getLanguage()), false, parent(LYRICS_ENABLED));
     /** How many new words and kanji the card brings each day. */
     public static final StringSetting LYRICS_COURSE_NEW_CARDS = new StringSetting("morphe_music_lyrics_course_new_cards", "5", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_COURSE_CARD)));
+    /** Leaves out the reading and translation of a line while the card asks for a word in it. */
+    public static final BooleanSetting LYRICS_COURSE_HIDE_ANSWER = new BooleanSetting("morphe_music_lyrics_course_hide_answer", TRUE, false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_COURSE_CARD)));
+    /** The hour of the notification on days without a card, or "off". */
+    public static final StringSetting LYRICS_COURSE_REMINDER = new StringSetting("morphe_music_lyrics_course_reminder", "20", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_COURSE_CARD)));
     /** How far each word and kanji of the course is, see CourseProgress. */
     public static final StringSetting LYRICS_COURSE_PROGRESS = new StringSetting("morphe_music_lyrics_course_progress", "");
     public static final StringSetting LYRICS_RUBY_LANGUAGE = new StringSetting("morphe_music_lyrics_ruby_language", "DEFAULT", false, parentsAll(parent(LYRICS_ENABLED), parent(LYRICS_SHOW_ROMANIZE_BUTTON)));

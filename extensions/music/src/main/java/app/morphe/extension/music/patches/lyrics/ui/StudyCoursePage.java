@@ -10,7 +10,9 @@ package app.morphe.extension.music.patches.lyrics.ui;
 
 import static app.morphe.extension.shared.StringRef.str;
 
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
 import android.net.Uri;
 import android.widget.LinearLayout;
 
@@ -27,10 +29,12 @@ import app.morphe.extension.music.patches.lyrics.study.Course;
 import app.morphe.extension.music.patches.lyrics.study.Course.Count;
 import app.morphe.extension.music.patches.lyrics.study.Course.Today;
 import app.morphe.extension.music.patches.lyrics.study.CourseItems;
+import app.morphe.extension.music.patches.lyrics.study.CourseReminder;
 import app.morphe.extension.music.patches.lyrics.study.KnownWords;
 import app.morphe.extension.music.settings.Settings;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
+import app.morphe.extension.shared.settings.StringSetting;
 import app.morphe.extension.shared.ui.CustomDialog;
 import app.morphe.extension.shared.ui.SheetBottomDialog;
 import app.morphe.extension.shared.ui.SheetBottomDialog.SlideDialog;
@@ -38,7 +42,8 @@ import app.morphe.extension.shared.ui.SheetBottomDialog.SlideDialog;
 /** How far the user is on each JLPT level, and which words the cards on the lyrics are from. */
 final class StudyCoursePage extends LyricsStudyDialog.Page {
 
-    private static final int[] NEW_CARDS = {3, 5, 10, 15, 20};
+    private static final String[] NEW_CARDS = {"3", "5", "10", "15", "20"};
+    private static final String[] REMINDERS = {"8", "12", "18", "20", "22", "off"};
     /** Goes on when the study screen is closed. */
     private static volatile boolean importing;
 
@@ -129,6 +134,15 @@ final class StudyCoursePage extends LyricsStudyDialog.Page {
         });
         views.addAction(actions, str("morphe_music_lyrics_course_new_cards", Course.limit()), false,
                 this::chooseNewCards);
+        if (cardOn) {
+            views.addAction(views.addActions(content), str("morphe_music_lyrics_course_reminder",
+                    reminderName(Settings.LYRICS_COURSE_REMINDER.get())), false, this::chooseReminder);
+            if (CourseReminder.isOn() && !CourseReminder.isAllowed(dialog.context)) {
+                views.addSecondary(content, str("morphe_music_lyrics_course_reminder_blocked"), 14);
+                views.addAction(views.addActions(content), str("morphe_music_lyrics_course_reminder_allow"), true,
+                        this::openNotificationSettings);
+            }
+        }
 
         views.addSection(content, str("morphe_music_lyrics_course_levels"));
         for (Level level : shown.levels()) {
@@ -163,17 +177,38 @@ final class StudyCoursePage extends LyricsStudyDialog.Page {
         dialog.views.addProgress(content, count.share());
     }
 
+    private static String reminderName(String hour) {
+        return str("morphe_music_lyrics_course_reminder_"
+                + (List.of(REMINDERS).contains(hour) ? hour : "off"));
+    }
+
+    private void chooseReminder() {
+        choose("morphe_music_lyrics_course_reminder", Settings.LYRICS_COURSE_REMINDER, REMINDERS);
+    }
+
+    /** A page of the phone, as only the user can allow notifications. */
+    private void openNotificationSettings() {
+        try {
+            dialog.context.startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, dialog.context.getPackageName())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException ex) {
+            Logger.printInfo(() -> "The phone has no page for notifications", ex);
+        }
+    }
+
     private void chooseNewCards() {
-        final LinearLayout sheet = SheetBottomDialog.createMainLayout(
-                dialog.context, str("morphe_music_lyrics_course_new_cards_title"));
-        sheet.addView(CustomDialog.createSecondaryText(
-                dialog.context, str("morphe_music_lyrics_course_new_cards_summary"), 14));
+        choose("morphe_music_lyrics_course_new_cards", Settings.LYRICS_COURSE_NEW_CARDS, NEW_CARDS);
+    }
+
+    private void choose(String key, StringSetting setting, String[] values) {
+        final LinearLayout sheet = SheetBottomDialog.createMainLayout(dialog.context, str(key + "_title"));
+        sheet.addView(CustomDialog.createSecondaryText(dialog.context, str(key + "_summary"), 14));
         final SlideDialog[] shown = new SlideDialog[1];
-        for (int count : NEW_CARDS) {
-            sheet.addView(SheetBottomDialog.createActionRow(dialog.context, null,
-                    str("morphe_music_lyrics_course_new_cards_" + count),
-                    count == Course.limit() ? "✓" : null, () -> {
-                        Settings.LYRICS_COURSE_NEW_CARDS.save(Integer.toString(count));
+        for (String value : values) {
+            sheet.addView(SheetBottomDialog.createActionRow(dialog.context, null, str(key + "_" + value),
+                    value.equals(setting.get()) ? "✓" : null, () -> {
+                        setting.save(value);
                         shown[0].dismiss();
                         reload();
                     }));

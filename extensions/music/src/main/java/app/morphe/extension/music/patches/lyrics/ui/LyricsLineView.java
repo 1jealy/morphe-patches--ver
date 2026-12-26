@@ -294,6 +294,8 @@ final class LyricsLineView extends TextView {
     float contentReveal = 1f;
     float transReveal = 1f;
     float romaReveal = 1f;
+    /** While a card of the course asks for a word of this line. */
+    private boolean answerHidden;
     float transScaleProgress = 1f;
     float romaScaleProgress = 1f;
     private ValueAnimator contentRevealAnimator;
@@ -2417,6 +2419,32 @@ final class LyricsLineView extends TextView {
     @SuppressLint("DrawAllocation")
     @Override
     protected void onDraw(Canvas canvas) {
+        if (!answerHidden) {
+            drawLine(canvas);
+            return;
+        }
+        // Only what is drawn changes, so the lines stay where they are.
+        final float trans = transReveal;
+        final float roma = romaReveal;
+        transReveal = 0f;
+        romaReveal = 0f;
+        try {
+            drawLine(canvas);
+        } finally {
+            transReveal = trans;
+            romaReveal = roma;
+        }
+    }
+
+    /** Leaves out the translation and the reading, but keeps their room. */
+    void setAnswerHidden(boolean hidden) {
+        if (answerHidden != hidden) {
+            answerHidden = hidden;
+            invalidate();
+        }
+    }
+
+    private void drawLine(Canvas canvas) {
         if (deferSyllableBuild) {
             deferSyllableBuild = false;
         }

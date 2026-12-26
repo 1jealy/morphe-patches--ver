@@ -665,7 +665,7 @@ final class LyricsFullscreenController {
         }
     }
 
-    private static void dispatchMediaKey(Context context, int keyCode) {
+    static void dispatchMediaKey(Context context, int keyCode) {
         if (!(context.getSystemService(Context.AUDIO_SERVICE) instanceof AudioManager audio)) {
             return;
         }

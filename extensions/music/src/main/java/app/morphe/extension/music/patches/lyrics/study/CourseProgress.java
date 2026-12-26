@@ -77,6 +77,18 @@ final class CourseProgress {
         return day.day() == today ? day : new Day(today, 0, 0);
     }
 
+    /** Whether any card was answered so far. */
+    static synchronized boolean isStarted() {
+        load();
+        return !states.isEmpty();
+    }
+
+    /** Also true if all the user said is that the words were known before. */
+    static synchronized boolean answeredOn(long today) {
+        load();
+        return day.day() == today;
+    }
+
     /** The level that was reached. It does not go down when a word is forgotten. */
     static synchronized int level() {
         load();
