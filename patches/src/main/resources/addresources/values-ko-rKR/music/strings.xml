@@ -943,7 +943,7 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_course_card_title">가사 화면에 단어 카드 표시하기</string>
   <string name="morphe_music_lyrics_course_card_summary">N5부터 급수별로 단어와 한자를 카드로 보여줍니다. 카드를 누르면 뜻이 나오고, 듣고 있는 노래에 나온 단어가 먼저 나옵니다</string>
   <string name="morphe_music_lyrics_course_new_cards_title">하루에 배울 새 카드</string>
-  <string name="morphe_music_lyrics_course_new_cards_summary">복습은 여기에 더해집니다. 새 카드를 많이 볼수록 다음 날부터 복습도 늘어납니다</string>
+  <string name="morphe_music_lyrics_course_new_cards_summary">배운 단어의 한자와 복습은 여기에 더해집니다. 새 카드를 많이 볼수록 다음 날부터 복습도 늘어납니다</string>
   <string name="morphe_music_lyrics_course_new_cards_3">3장</string>
   <string name="morphe_music_lyrics_course_new_cards_5">5장</string>
   <string name="morphe_music_lyrics_course_new_cards_10">10장</string>

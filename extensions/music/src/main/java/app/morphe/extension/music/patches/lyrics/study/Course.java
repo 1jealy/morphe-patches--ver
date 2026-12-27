@@ -35,7 +35,7 @@ import app.morphe.extension.shared.Utils;
 
 /**
  * Teaches the words and kanji of one JLPT level after the other, a few cards a day. Words of the
- * playing song come first. The kanji of a word follow the day after it.
+ * playing song come first. Kanji take turns with them, first those of the words that were learned.
  */
 public final class Course {
 
@@ -98,6 +98,9 @@ public final class Course {
     /** The card that waits for an answer. */
     @Nullable
     private String asked;
+    /** The card that was shown last, answered or not. */
+    @Nullable
+    private Item shown;
     private String song = "";
     /** What the last answer changed. Null if there is nothing to take back. */
     @Nullable
@@ -312,6 +315,9 @@ public final class Course {
     @Nullable
     private Card asked(@Nullable Card card) {
         asked = card == null ? null : card.item().id();
+        if (card != null) {
+            shown = card.item();
+        }
         return card;
     }
 
@@ -355,9 +361,20 @@ public final class Course {
         }
         final Day day = CourseProgress.day(today);
         final List<Item> due = due(states, today);
-        final boolean caughtUp = due.size() <= maxReviews();
+        final boolean newOnes = day.started() < limit() && due.size() <= maxReviews();
         due.removeIf(item -> without.contains(item.id()));
-        final boolean reviews = !due.isEmpty() && day.reviewed() < maxReviews();
+        if (day.reviewed() >= maxReviews()) {
+            due.clear();
+        }
+        final List<Item> waiting = new ArrayList<>(due);
+        waiting.removeIf(item -> !isNewKanji(item));
+        due.removeAll(waiting);
+        final boolean reviews = !due.isEmpty();
+        final Item kanji = shown != null && shown.kind() == Kind.KANJI ? null
+                : newKanji(waiting, newOnes, song, without);
+        if (kanji != null) {
+            return card(kanji, true, song);
+        }
         if (reviews) {
             for (Item item : due) {
                 if (song.containsKey(item.id())) {
@@ -366,18 +383,64 @@ public final class Course {
             }
         }
         // After a break the words that were started come first, so that they do not pile up.
-        final Item fresh = day.started() < limit() && caughtUp ? fresh(song, day, without) : null;
+        final Item fresh = newOnes ? fresh(song, day, without) : null;
         if (fresh != null && song.containsKey(fresh.id())) {
             return card(fresh, true, song);
         }
         if (reviews) {
             return card(due.get(0), false, song);
         }
-        return fresh == null ? null : card(fresh, true, song);
+        if (fresh != null) {
+            return card(fresh, true, song);
+        }
+        // Nothing is left to take turns with.
+        return waiting.isEmpty() ? null : card(waiting.get(0), true, song);
     }
 
     private static Card card(Item item, boolean fresh, Map<String, String> song) {
-        return new Card(item, fresh, song.getOrDefault(item.id(), ""));
+        return new Card(item, fresh || isNewKanji(item), song.getOrDefault(item.id(), ""));
+    }
+
+    /** Whether it waits since its word was learned, and was not asked for yet. */
+    private static boolean isNewKanji(Item item) {
+        final State state = item.kind() == Kind.KANJI ? CourseProgress.find(item.id()) : null;
+        return state != null && state.memory() == null;
+    }
+
+    /**
+     * A kanji whose word was learned, or is known and in the song. Those of the song come first. Not one of the
+     * word shown just before, as its answer has the kanji too.
+     */
+    @Nullable
+    private Item newKanji(List<Item> waiting, boolean newOnes, Map<String, String> song, Set<String> without) {
+        final List<Item> justSeen = shown == null ? List.of() : kanjiOf(shown);
+        Item longest = null;
+        for (Item item : waiting) {
+            if (!justSeen.contains(item)) {
+                if (song.containsKey(item.id())) {
+                    return item;
+                }
+                if (longest == null) {
+                    longest = item;
+                }
+            }
+        }
+        if (longest != null || !newOnes) {
+            return longest;
+        }
+        final int level = level();
+        for (String id : song.keySet()) {
+            final Item word = items.find(id);
+            if (word != null && word.kind() == Kind.WORD && known(word)) {
+                for (Item item : kanjiOf(word)) {
+                    if (item.level() >= level && untouched(item) && !without.contains(item.id())
+                            && !justSeen.contains(item)) {
+                        return item;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     @Nullable
@@ -456,6 +519,7 @@ public final class Course {
         answers = last.answers();
         answeredAt.remove(last.card().item().id());
         asked = last.card().item().id();
+        shown = last.card().item();
         return last.card();
     }
 
@@ -494,12 +558,12 @@ public final class Course {
         };
     }
 
-    /** The kanji of a new word come the next day. Those of harder levels wait for their own level. */
+    /** The kanji of a new word come soon after it. Those of harder levels wait for their own level. */
     private void startKanji(Item word, long today, Map<String, State> changed) {
         final int level = level();
         for (Item kanji : kanjiOf(word)) {
             if (kanji.level() >= level && untouched(kanji)) {
-                changed.put(kanji.id(), State.waiting(today + 1));
+                changed.put(kanji.id(), State.waiting(today));
             }
         }
     }

@@ -1014,7 +1014,7 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_course_card_title">Word cards on the lyrics</string>
     <string name="morphe_music_lyrics_course_card_summary">Teaches the words and kanji of one JLPT level after the other, from N5. Tap a card to see its meaning. Words of the playing song come first</string>
     <string name="morphe_music_lyrics_course_new_cards_title">New cards a day</string>
-    <string name="morphe_music_lyrics_course_new_cards_summary">Reviews are added to these. The more new cards you see, the more reviews there are from the next day on</string>
+    <string name="morphe_music_lyrics_course_new_cards_summary">Reviews and the kanji of the words you learn are added to these. The more new cards you see, the more reviews there are from the next day on</string>
     <string name="morphe_music_lyrics_course_new_cards_3">3 cards</string>
     <string name="morphe_music_lyrics_course_new_cards_5">5 cards</string>
     <string name="morphe_music_lyrics_course_new_cards_10">10 cards</string>

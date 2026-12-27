@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -240,16 +241,65 @@ public class CourseTest {
     }
 
     @Test
-    public void kanjiFollowTheDayAfterTheirWord() {
-        final Course course = course(word("食べる", 5), kanji("食", 5), kanji("難", 3), word("難食", 5));
+    public void kanjiTakeTurnsWithWords() {
+        final Course course = course(word("食べる", 5), word("飲む", 5), word("行く", 5),
+                kanji("食", 5), kanji("飲", 5), kanji("行", 5));
+        final StringBuilder order = new StringBuilder();
+        for (Card card = course.next(NO_SONG); card != null; card = course.next(NO_SONG)) {
+            assertTrue(card.item().form(), card.fresh());
+            order.append(card.item().form()).append(' ');
+            course.answer(card, Reply.KNEW);
+        }
+        assertEquals("Not right after the word they are in", "食べる 飲む 食 行く 飲 行 ", order.toString());
+        assertEquals("The limit is for words", 3, course.today().started());
+    }
+
+    @Test
+    public void kanjiComeWithoutALimitToo() {
+        Settings.LYRICS_COURSE_NEW_CARDS.save("off");
+        final List<Item> items = new ArrayList<>(List.of(word("食べる", 5), kanji("食", 5)));
+        final Map<String, String> song = new LinkedHashMap<>(Map.of("w食べる", ""));
+        for (int i = 0; i < 30; i++) {
+            items.add(word("w" + i, 5));
+            song.put("ww" + i, "line");
+        }
+        final Course course = new Course(new CourseItems(items, false));
+        course.answer(course.next(song), Reply.KNEW);
+        course.answer(course.next(song), Reply.KNEW);
+        // The kanji is not in this song, but its new words do not keep it away.
+        assertEquals("食", course.next(song).item().form());
+    }
+
+    @Test
+    public void kanjiOfAHarderLevelWait() {
+        final Course course = course(word("難食", 5), kanji("食", 5), kanji("難", 3));
         course.answer(course.next(NO_SONG), Reply.KNEW);
-        final long today = ReviewSchedule.today();
-        assertEquals(State.waiting(today + 1), CourseProgress.find("k食"));
+        assertEquals(State.waiting(ReviewSchedule.today()), CourseProgress.find("k食"));
+        assertNull(CourseProgress.find("k難"));
+    }
+
+    @Test
+    public void kanjiOfAKnownWordInTheSongAreTaught() {
+        final Course course = course(word("食べる", 5), word("a", 5), word("b", 5), kanji("食", 5));
+        final Map<String, String> song = Map.of("w食べる", "line");
+        course.answer(course.next(song), Reply.ALREADY);
+        final Card other = course.next(song);
+        assertEquals("a", other.item().form());
+        course.answer(other, Reply.KNEW);
+        final Card card = course.next(song);
+        assertEquals("食", card.item().form());
+        assertTrue(card.fresh());
+        course.answer(card, Reply.KNEW);
+        assertEquals("b", course.next(song).item().form());
+    }
+
+    @Test
+    public void aKanjiThatWasIgnoredGivesWayToAWord() {
+        final Course course = course(word("食べる", 5), word("飲む", 5), word("行く", 5), kanji("食", 5), kanji("飲", 5));
+        course.answer(course.first("1", NO_SONG), Reply.KNEW);
         course.answer(course.next(NO_SONG), Reply.KNEW);
-        assertNull("Kanji of a harder level wait", CourseProgress.find("k難"));
-        assertNull(course.next(NO_SONG));
-        store("k食", 0, today);
         assertEquals("食", course.next(NO_SONG).item().form());
+        assertEquals(Kind.WORD, course.first("2", NO_SONG).item().kind());
     }
 
     @Test
