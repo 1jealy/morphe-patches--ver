@@ -96,7 +96,8 @@ public final class LockScreenLyrics {
         return Settings.LYRICS_ENABLED.get() && Settings.LYRICS_MEDIASESSION.get();
     }
 
-    private static boolean anyLyricsEnabled() {
+    /** Whether the lyrics are used while the app is not seen. */
+    public static boolean anyLyricsEnabled() {
         return titleLyricsEnabled() || LyricInfoLockScreenLyrics.isEnabled();
     }
 

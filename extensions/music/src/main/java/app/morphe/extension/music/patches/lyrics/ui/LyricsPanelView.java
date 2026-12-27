@@ -674,6 +674,8 @@ public final class LyricsPanelView extends FrameLayout
         return interval;
     }
 
+    private boolean lyricsMissedWhileHidden;
+
     private final Runnable ticker = new Runnable() {
         @Override
         public void run() {
@@ -1632,8 +1634,31 @@ public final class LyricsPanelView extends FrameLayout
         super.onWindowVisibilityChanged(visibility);
         handler.removeCallbacks(ticker);
         if (visibility == VISIBLE && isAttachedToWindow()) {
+            if (lyricsMissedWhileHidden) {
+                // A listener that is added gets the lyrics of now, and is not added twice.
+                LyricsManager.getInstance().addListener(this);
+            }
             handler.post(ticker);
         }
+        fullscreenController.updateCoverMotion();
+    }
+
+    /**
+     * Songs go by while the screen is off or another app is open. Building the lines of each, and
+     * asking for its translation and reading, is left until the app is seen again.
+     */
+    private void missLyricsWhileHidden() {
+        lyricsMissedWhileHidden = true;
+        // Without lyrics, nothing that is still on its way can be taken for the song of now.
+        lyrics = null;
+        lastRawInputLyrics = null;
+        invalidateTranslate();
+        invalidateRomanize();
+        transcribeRequestId++;
+        rubyRequestId++;
+        LyricsManager.getInstance().persistTemporaryOffsetMs();
+        stopSbRecording();
+        offsetState.cancelOffsetAdjustment();
     }
 
     @Override
@@ -1693,6 +1718,11 @@ public final class LyricsPanelView extends FrameLayout
     @Override
     public void onLyricsChanged(LyricsManager.State state, @Nullable Lyrics newLyrics) {
         try {
+            if (getWindowVisibility() != VISIBLE && !LockScreenLyrics.anyLyricsEnabled()) {
+                missLyricsWhileHidden();
+                return;
+            }
+            lyricsMissedWhileHidden = false;
             // Bracketed background vocals get lines of their own here, for this panel only. The
             // same lyrics arriving again map to the same split, which the checks below rely on.
             if (newLyrics != null && !newLyrics.isEmpty()) {

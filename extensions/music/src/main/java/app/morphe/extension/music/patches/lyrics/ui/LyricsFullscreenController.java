@@ -141,7 +141,6 @@ final class LyricsFullscreenController {
     private CoverStyleDrawable coverStyleDrawable;
     @Nullable
     private ValueAnimator coverStyleAnimator;
-    private Runnable coverSpinPoller;
     private boolean splitActive;
     private boolean controlsInRow;
     // Where the floating buttons go back to after the landscape split, kept from the start so a
@@ -265,6 +264,7 @@ final class LyricsFullscreenController {
 
     /** Picks up metadata that lands after the lyrics did. */
     void onTick() {
+        updateCoverMotion();
         if (!isFullscreen || !splitActive) return;
         LyricsManager manager = LyricsManager.getInstance();
         String title = manager.getCurrentRawTitle();
@@ -940,39 +940,29 @@ final class LyricsFullscreenController {
             }
         });
         coverStyleAnimator.start();
-        if (!LyricsManager.getInstance().isPlaying()) {
-            coverStyleAnimator.pause();
-        }
-        scheduleCoverSpinPoller();
+        updateCoverMotion();
     }
 
-    private void scheduleCoverSpinPoller() {
-        if (coverStyleAnimator == null) {
+    /** The cover only moves while the song plays and the app is seen. */
+    void updateCoverMotion() {
+        final boolean moving = panel.getWindowVisibility() == View.VISIBLE
+                && LyricsManager.getInstance().isPlaying();
+        updateMotion(coverAnimator, moving);
+        updateMotion(coverStyleAnimator, moving);
+    }
+
+    private static void updateMotion(@Nullable ValueAnimator animator, boolean moving) {
+        if (animator == null || animator.isPaused() != moving) {
             return;
         }
-        coverSpinPoller = new Runnable() {
-            @Override
-            public void run() {
-                if (coverStyleAnimator == null) {
-                    return;
-                }
-                boolean playing = LyricsManager.getInstance().isPlaying();
-                if (playing && coverStyleAnimator.isPaused()) {
-                    coverStyleAnimator.resume();
-                } else if (!playing && !coverStyleAnimator.isPaused()) {
-                    coverStyleAnimator.pause();
-                }
-                artworkView.postDelayed(this, 200);
-            }
-        };
-        artworkView.postDelayed(coverSpinPoller, 200);
+        if (moving) {
+            animator.resume();
+        } else {
+            animator.pause();
+        }
     }
 
     private void stopCoverStyleAnimator() {
-        if (coverSpinPoller != null) {
-            artworkView.removeCallbacks(coverSpinPoller);
-        }
-        coverSpinPoller = null;
         if (coverStyleAnimator != null) {
             coverStyleAnimator.cancel();
             coverStyleAnimator = null;
@@ -1029,6 +1019,7 @@ final class LyricsFullscreenController {
             artworkView.setScaleY(scale);
         });
         coverAnimator.start();
+        updateCoverMotion();
     }
 
     private void showToolbar() {
