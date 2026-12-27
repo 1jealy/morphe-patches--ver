@@ -21,6 +21,8 @@ import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -94,18 +96,26 @@ public final class CourseItems {
     }
 
     /** The words of the app. */
-    static List<Item> builtInWords(StudyLevels levels, JapaneseDictionary dictionary) {
-        final List<Item> items = new ArrayList<>();
+    static List<Item> builtInWords(StudyLevels levels, JapaneseDictionary dictionary, boolean[] skippedLevels) {
+        final List<long[]> places = new ArrayList<>();
         for (int level = EASIEST; level >= HARDEST; level--) {
-            for (int number : levels.words(level)) {
-                final Entry entry = dictionary.entry(number);
-                final String reading = entry.readings().get(0);
-                items.add(new Item(Kind.WORD, entry.key(),
-                        entry.usuallyKana() || entry.spellings().isEmpty() ? reading : entry.spellings().get(0),
-                        reading, entry.brief(), level, entry.example(), entry.exampleMeaning()));
+            if (!skippedLevels[level]) {
+                for (int number : levels.words(level)) {
+                    places.add(new long[]{number, places.size(), level});
+                }
             }
         }
-        return items;
+        final Item[] items = new Item[places.size()];
+        // Neighbours are in the same compressed block, so they are read in the order of the dictionary.
+        places.sort(Comparator.comparingLong(place -> place[0]));
+        for (long[] place : places) {
+            final Entry entry = dictionary.entry((int) place[0]);
+            final String reading = entry.readings().get(0);
+            items[(int) place[1]] = new Item(Kind.WORD, entry.key(),
+                    entry.usuallyKana() || entry.spellings().isEmpty() ? reading : entry.spellings().get(0),
+                    reading, entry.brief(), (int) place[2], entry.example(), entry.exampleMeaning());
+        }
+        return Arrays.asList(items);
     }
 
     /** Kanji are always those of the app, as decks mostly leave them out. */

@@ -1640,6 +1640,7 @@ public final class LyricsPanelView extends FrameLayout
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (isVisible) {
+            showCourseCard();
             tickNow();
         }
     }
@@ -3083,6 +3084,14 @@ public final class LyricsPanelView extends FrameLayout
 
     /** Not for lyrics that are still loading, which the words of the song are not known of. */
     void updateCourseCard() {
+        // Songs often go by while the lyrics are closed or the screen is off. Choosing a card takes
+        // the dictionaries, so it waits until the lyrics are seen.
+        if (isShown() && getWindowVisibility() == VISIBLE) {
+            showCourseCard();
+        }
+    }
+
+    private void showCourseCard() {
         final TrackInfo track = LyricsManager.getInstance().getCurrentTrack();
         courseCard.setBrowsing(followState.isBrowsing());
         courseCard.showFor(lyrics, track == null ? "" : track.cacheKey());

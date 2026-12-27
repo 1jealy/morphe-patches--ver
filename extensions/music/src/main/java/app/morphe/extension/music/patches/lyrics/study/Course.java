@@ -123,11 +123,7 @@ public final class Course {
         for (Item item : deck) {
             inDeck[item.level()] = true;
         }
-        for (Item item : CourseItems.builtInWords(levels, words)) {
-            if (!inDeck[item.level()]) {
-                all.add(item);
-            }
-        }
+        all.addAll(CourseItems.builtInWords(levels, words, inDeck));
         all.addAll(CourseItems.kanji(levels, kanji));
         return new CourseItems(all, !deck.isEmpty());
     }
