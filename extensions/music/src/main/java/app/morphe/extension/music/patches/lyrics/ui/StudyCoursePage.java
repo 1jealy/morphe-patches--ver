@@ -29,6 +29,7 @@ import app.morphe.extension.music.patches.lyrics.study.Course;
 import app.morphe.extension.music.patches.lyrics.study.Course.Count;
 import app.morphe.extension.music.patches.lyrics.study.Course.Today;
 import app.morphe.extension.music.patches.lyrics.study.CourseItems;
+import app.morphe.extension.music.patches.lyrics.study.CourseItems.Item;
 import app.morphe.extension.music.patches.lyrics.study.CourseReminder;
 import app.morphe.extension.music.patches.lyrics.study.KnownWords;
 import app.morphe.extension.music.settings.Settings;
@@ -44,13 +45,15 @@ final class StudyCoursePage extends LyricsStudyDialog.Page {
 
     private static final String[] NEW_CARDS = {"3", "5", "10", "15", "20"};
     private static final String[] REMINDERS = {"8", "12", "18", "20", "22", "off"};
+    private static final int MAX_RESTING = 30;
     /** Goes on when the study screen is closed. */
     private static volatile boolean importing;
 
     private record Level(int number, Count words, Count kanji) {
     }
 
-    private record Overview(int level, Today today, List<Level> levels, boolean fromDeck) {
+    private record Overview(Course course, int level, Today today, List<Level> levels, List<Item> resting,
+                            boolean fromDeck) {
     }
 
     private final LyricsStudyDialog dialog;
@@ -77,7 +80,8 @@ final class StudyCoursePage extends LyricsStudyDialog.Page {
                     for (int level = CourseItems.EASIEST; level >= CourseItems.HARDEST; level--) {
                         levels.add(new Level(level, course.words(level), course.kanji(level)));
                     }
-                    result = new Overview(course.level(), course.today(), levels, course.fromDeck());
+                    result = new Overview(course, course.level(), course.today(), levels, course.resting(),
+                            course.fromDeck());
                 }
             } catch (RuntimeException ex) {
                 Logger.printException(() -> "Could not count the words of the course", ex);
@@ -153,6 +157,18 @@ final class StudyCoursePage extends LyricsStudyDialog.Page {
         views.addAction(views.addActions(content), str("morphe_music_lyrics_study_level",
                         StudyWordsPage.levelName(KnownWords.knownLevel())),
                 false, () -> StudyWordsPage.chooseLevel(dialog, this::reload));
+
+        if (!shown.resting().isEmpty()) {
+            views.addSection(content, str("morphe_music_lyrics_course_resting", shown.resting().size()));
+            views.addSecondary(content, str("morphe_music_lyrics_course_resting_hint"), 14);
+            for (Item item : shown.resting().subList(0, Math.min(MAX_RESTING, shown.resting().size()))) {
+                views.addEntryAction(views.addEntry(content, item.form(), item.meaning(), () -> {
+                }), str("morphe_music_lyrics_course_resume"), false, () -> {
+                    shown.course().resume(item);
+                    reload();
+                });
+            }
+        }
 
         views.addSection(content, str("morphe_music_lyrics_course_deck"));
         views.addText(content, str(importing ? "morphe_music_lyrics_course_deck_reading"

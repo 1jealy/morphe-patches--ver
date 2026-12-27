@@ -1038,6 +1038,10 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_course_reminder_notif_title">No word cards yet today</string>
     <string name="morphe_music_lyrics_course_reminder_notif_new">How about a new word with the next song?</string>
     <string name="morphe_music_lyrics_course_reminder_notif_reviews">Cards to review: %s. How about with the next song?</string>
+    <string name="morphe_music_lyrics_course_rests">%s was forgotten often, so it rests for now. The Levels tab brings it back</string>
+    <string name="morphe_music_lyrics_course_resting">Resting: %s</string>
+    <string name="morphe_music_lyrics_course_resting_hint">Forgotten five times, so these are not asked for. Look at them calmly and learn them again when you like</string>
+    <string name="morphe_music_lyrics_course_resume">Learn again</string>
     <string name="morphe_music_lyrics_study_tab_course">JLPT</string>
     <string name="morphe_music_lyrics_course_word">word</string>
     <string name="morphe_music_lyrics_course_kanji">kanji</string>
@@ -1056,7 +1060,7 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_course_words">Words: %1$s of %2$s mastered, %3$s learning</string>
     <string name="morphe_music_lyrics_course_kanji_count">Kanji: %1$s of %2$s mastered, %3$s learning</string>
     <string name="morphe_music_lyrics_course_today">Today: %1$s of %2$s new cards, %3$s reviews done, %4$s left</string>
-    <string name="morphe_music_lyrics_course_hint">The cards appear on the lyrics while a song plays. A word is mastered once you still know it two weeks later. The next level begins when 90 percent of the words and kanji are, and the rest stays in the cards. The levels come from unofficial lists</string>
+    <string name="morphe_music_lyrics_course_hint">The cards appear on the lyrics while a song plays. Words you know come back after longer and longer breaks, words you forget sooner. A word is mastered once you are likely to remember it for three weeks. The next level begins when 90 percent of the words and kanji are, and the rest stays in the cards. The levels come from unofficial lists</string>
     <string name="morphe_music_lyrics_course_card_on">Cards: on</string>
     <string name="morphe_music_lyrics_course_card_off">Cards: off</string>
     <string name="morphe_music_lyrics_course_levels">Levels</string>

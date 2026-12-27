@@ -91,7 +91,7 @@ public class CourseTest {
     }
 
     private static void store(String id, int step, long due) {
-        CourseProgress.save(Map.of(id, new State(step, due)), CourseProgress.day(ReviewSchedule.today()));
+        CourseProgress.save(Map.of(id, State.ofStep(step, due)), CourseProgress.day(ReviewSchedule.today()));
     }
 
     @Test
@@ -165,7 +165,7 @@ public class CourseTest {
         final Course course = course(word("食べる", 5), kanji("食", 5), kanji("難", 3), word("難食", 5));
         course.answer(course.next(NO_SONG), Reply.KNEW);
         final long today = ReviewSchedule.today();
-        assertEquals(new State(0, today + 1), CourseProgress.find("k食"));
+        assertEquals(State.waiting(today + 1), CourseProgress.find("k食"));
         course.answer(course.next(NO_SONG), Reply.KNEW);
         assertNull("Kanji of a harder level wait", CourseProgress.find("k難"));
         assertNull(course.next(NO_SONG));
@@ -222,7 +222,7 @@ public class CourseTest {
         final long today = ReviewSchedule.today();
         final Map<String, State> late = new HashMap<>();
         for (int i = 0; i < 100; i++) {
-            late.put("ww" + i, new State(2, today - 40));
+            late.put("ww" + i, State.ofStep(2, today - 40));
         }
         CourseProgress.save(late, new Day(today - 40, 5, 9));
         assertEquals(30, course.today().waiting());
@@ -245,7 +245,7 @@ public class CourseTest {
         assertNull(CourseProgress.find("w食べる"));
         assertEquals(5, CourseProgress.level());
         Settings.LYRICS_COURSE_PROGRESS.save(stored + "\nwx\tnot\ta number\nbroken\n");
-        assertEquals(new State(3, 20_500), CourseProgress.find("w食べる"));
+        assertEquals(State.ofStep(3, 20_500), CourseProgress.find("w食べる"));
         assertNull(CourseProgress.find("wx"));
         assertEquals(4, CourseProgress.level());
     }
@@ -328,7 +328,7 @@ public class CourseTest {
         assertFalse("Never began", CourseReminder.shouldRemind(at(20, 5)));
 
         final long today = ReviewSchedule.today();
-        CourseProgress.save(Map.of("w1", new State(1, today)), new Day(today - 1, 1, 0));
+        CourseProgress.save(Map.of("w1", State.ofStep(1, today)), new Day(today - 1, 1, 0));
         assertTrue(CourseReminder.shouldRemind(at(20, 5)));
         assertEquals(1, Course.waitingReviews());
         assertFalse("The alarm came after midnight", CourseReminder.shouldRemind(at(0, 10)));
@@ -350,5 +350,114 @@ public class CourseTest {
         final Calendar tomorrow = at(20, 0);
         tomorrow.add(Calendar.DAY_OF_MONTH, 1);
         assertEquals(tomorrow.getTimeInMillis(), CourseReminder.nextTime(at(20, 0), 20));
+    }
+
+    /** The answers and days of a card, with what the reference implementation (py-fsrs 6) says of them. */
+    @Test
+    public void theMemoryIsThatOfTheReference() {
+        checkMemory("G0 G2 G11 G46", "2.3065/2.1181/2 10.9643/2.1112/11 46.2802/2.1043/46 162.8622/2.0975/163");
+        checkMemory("A0 G0 G1 A3 G0 G2", "0.2120/6.4133/1 0.2467/6.4021/1 2.0215/6.3909/2 0.5527/8.7990/1 "
+                + "0.6039/8.7854/1 2.2351/8.7718/2");
+        checkMemory("G0 G30 A5 A1 G0 G4 G9", "2.3065/2.1181/2 37.4206/2.1112/37 2.3526/7.3922/2 0.5355/9.1281/1 "
+                + "0.5863/9.1142/1 2.4693/9.1003/2 7.2178/9.0864/7");
+        checkMemory("G0 A2 A1 A1 A1", "2.3065/2.1181/2 0.6076/7.3945/1 0.2188/9.1288/1 0.1012/9.6989/1 "
+                + "0.0548/9.8863/1");
+    }
+
+    private static void checkMemory(String answers, String expected) {
+        final String[] states = expected.split(" ");
+        Memory memory = null;
+        int at = 0;
+        for (String answer : answers.split(" ")) {
+            final boolean knew = answer.charAt(0) == 'G';
+            memory = memory == null ? Memory.first(knew)
+                    : memory.after(knew, Integer.parseInt(answer.substring(1)));
+            final String[] state = states[at++].split("/");
+            assertEquals(answers, Double.parseDouble(state[0]), memory.stability(), 0.0001);
+            assertEquals(answers, Double.parseDouble(state[1]), memory.difficulty(), 0.0001);
+            assertEquals(answers, Integer.parseInt(state[2]), memory.days());
+        }
+    }
+
+    @Test
+    public void aCardThatIsForgottenAfterAMonthDoesNotStartOver() {
+        final Course course = ofWords(1, 5);
+        final long today = ReviewSchedule.today();
+        CourseProgress.put("ww0", new State(new Memory(46, 2.1), today - 46, today, 0));
+        course.answer(course.next(NO_SONG), Reply.FORGOT);
+        course.answer(course.next(NO_SONG), Reply.KNEW);
+        final State after = CourseProgress.find("ww0");
+        assertTrue(after.due() >= today + 2 && after.due() < today + 10);
+        assertEquals(1, after.lapses());
+    }
+
+    @Test
+    public void progressOfTheOldStepsIsKept() {
+        final long today = ReviewSchedule.today();
+        Settings.LYRICS_COURSE_PROGRESS.save(today + "\t1\t2\t4\nwa\t5\t" + (today + 9) + "\nwb\t2\t" + today
+                + "\nwc\t7\t-1\nkd\t0\t" + today);
+        assertTrue(CourseProgress.isMastered("wa"));
+        assertTrue(CourseProgress.isMastered("wc"));
+        assertFalse(CourseProgress.isMastered("wb"));
+        assertEquals(today - 3, CourseProgress.find("wb").last());
+        assertNull(CourseProgress.find("kd").memory());
+        assertTrue(CourseProgress.find("kd").isDue(today));
+        final Map<String, State> read = CourseProgress.all();
+        CourseProgress.saveLevel(3);
+        final String stored = Settings.LYRICS_COURSE_PROGRESS.get();
+        Settings.LYRICS_COURSE_PROGRESS.save("");
+        assertTrue(CourseProgress.all().isEmpty());
+        Settings.LYRICS_COURSE_PROGRESS.save(stored);
+        assertEquals(read, CourseProgress.all());
+        assertEquals(new Day(today, 1, 2), CourseProgress.day(today));
+    }
+
+    @Test
+    public void anAnswerCanBeTakenBack() {
+        final Course course = course(word("食べる", 5), kanji("食", 5), word("b", 5));
+        assertNull(course.undo());
+        final String before = Settings.LYRICS_COURSE_PROGRESS.get();
+        final Card card = course.next(NO_SONG);
+        course.answer(card, Reply.FORGOT);
+        assertNotNull(CourseProgress.find("k食"));
+        assertEquals(card, course.undo());
+        assertNull(CourseProgress.find("w食べる"));
+        assertNull("Its kanji go too", CourseProgress.find("k食"));
+        assertEquals(0, course.today().started());
+        assertFalse("The day has no card again", CourseProgress.answeredOn(ReviewSchedule.today()));
+        assertEquals(card, course.next(NO_SONG));
+        assertNull("Only once", course.undo());
+        assertTrue(before.isEmpty());
+
+        course.answer(card, Reply.KNEW);
+        course.answer(course.next(NO_SONG), Reply.FORGOT);
+        course.undo();
+        assertNotNull("The answer before stays", CourseProgress.find("w食べる"));
+        assertEquals(1, course.today().started());
+        assertTrue(course.next(NO_SONG).fresh());
+    }
+
+    @Test
+    public void aCardThatIsForgottenTooOftenRests() {
+        final Course course = ofWords(1, 5);
+        final long today = ReviewSchedule.today();
+        final State often = new State(new Memory(1, 9), today - 1, today, Course.LAPSES_TO_REST - 1);
+        CourseProgress.put("ww0", often);
+        final Card card = course.next(NO_SONG);
+        assertTrue(course.answer(card, Reply.FORGOT));
+        assertNull(course.next(NO_SONG));
+        assertEquals(0, course.today().waiting());
+        assertEquals("w0", course.resting().get(0).form());
+        assertEquals(1, course.words(5).learning());
+        course.undo();
+        assertEquals(often, CourseProgress.find("ww0"));
+        assertFalse(course.answer(card, Reply.KNEW));
+        CourseProgress.put("ww0", often);
+        course.answer(card, Reply.FORGOT);
+        course.resume(card.item());
+        assertTrue(course.resting().isEmpty());
+        assertEquals("w0", course.next(NO_SONG).item().form());
+        course.answer(card, Reply.FORGOT);
+        assertEquals(0, CourseProgress.find("ww0").lapses());
     }
 }

@@ -967,6 +967,10 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_course_reminder_notif_title">오늘 단어 카드를 아직 안 봤어요</string>
   <string name="morphe_music_lyrics_course_reminder_notif_new">노래 한 곡 들으면서 새 단어를 볼까요?</string>
   <string name="morphe_music_lyrics_course_reminder_notif_reviews">복습할 카드가 %s장 있어요. 노래 한 곡 들으면서 볼까요?</string>
+  <string name="morphe_music_lyrics_course_rests">자주 잊은 카드라 잠시 쉽니다: %s. 급수 탭에서 다시 배울 수 있습니다</string>
+  <string name="morphe_music_lyrics_course_resting">쉬는 카드 %s장</string>
+  <string name="morphe_music_lyrics_course_resting_hint">다섯 번 잊어서 지금은 묻지 않습니다. 천천히 살펴보고 원할 때 다시 배우세요</string>
+  <string name="morphe_music_lyrics_course_resume">다시 배우기</string>
   <string name="morphe_music_lyrics_study_tab_course">급수</string>
   <string name="morphe_music_lyrics_course_word">단어</string>
   <string name="morphe_music_lyrics_course_kanji">한자</string>
@@ -985,7 +989,7 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_course_words">단어 %2$s개 중 %1$s개 익힘, %3$s개 배우는 중</string>
   <string name="morphe_music_lyrics_course_kanji_count">한자 %2$s자 중 %1$s자 익힘, %3$s자 배우는 중</string>
   <string name="morphe_music_lyrics_course_today">오늘: 새 카드 %1$s/%2$s장, 복습 %3$s장 완료, %4$s장 남음</string>
-  <string name="morphe_music_lyrics_course_hint">노래를 들을 때 가사 화면에 카드가 나옵니다. 2주 뒤에도 기억하면 익힌 것으로 셉니다. 단어와 한자를 각각 90퍼센트 익히면 다음 급수가 시작되고, 나머지는 계속 카드에 나옵니다. 급수는 비공식 목록을 따릅니다</string>
+  <string name="morphe_music_lyrics_course_hint">노래를 들을 때 가사 화면에 카드가 나옵니다. 아는 단어는 점점 뜸하게, 잊은 단어는 더 자주 나옵니다. 3주 동안 기억할 만큼 외우면 익힌 것으로 셉니다. 단어와 한자를 각각 90퍼센트 익히면 다음 급수가 시작되고, 나머지는 계속 카드에 나옵니다. 급수는 비공식 목록을 따릅니다</string>
   <string name="morphe_music_lyrics_course_card_on">카드 켜짐</string>
   <string name="morphe_music_lyrics_course_card_off">카드 꺼짐</string>
   <string name="morphe_music_lyrics_course_levels">급수별 진도</string>

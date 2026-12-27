@@ -27,18 +27,44 @@ final class CourseProgress {
     /** Never asked for again, as the user knew it before the course. */
     static final long NEVER = -1;
 
+    /** Forgotten so often that it waits until the user asks for it. */
+    static final long RESTING = -2;
+    /** Mastered once it is remembered for three weeks, which Anki calls a mature card. */
+    static final double MASTERED_DAYS = 21;
+    /** Neither easy nor hard, for cards whose answers were stored before the difficulty was. */
+    private static final double UNKNOWN_DIFFICULTY = 5;
+
     /**
-     * @param step How far it is in {@link ReviewSchedule}.
-     * @param due  The day of the next review, counted from 1970, or {@link #NEVER}.
+     * @param memory Null until the first answer.
+     * @param last   The day of the last answer, counted from 1970.
+     * @param due    The day of the next review, {@link #NEVER} or {@link #RESTING}.
+     * @param lapses How often it was forgotten on a later day than it was learned.
      */
-    record State(int step, long due) {
+    record State(@Nullable Memory memory, long last, long due, int lapses) {
+
+        /** A card that was not asked for yet. */
+        static State waiting(long due) {
+            return new State(null, 0, due, 0);
+        }
+
+        /** What was stored before the memory was, when all cards went through the same steps. */
+        static State ofStep(int step, long due) {
+            final int days = ReviewSchedule.days(Math.max(0, Math.min(step, ReviewSchedule.LAST_STEP)));
+            return days == 0 || due == NEVER ? waiting(due)
+                    : new State(new Memory(days, UNKNOWN_DIFFICULTY), due - days, due, 0);
+        }
+
         boolean mastered() {
-            return due == NEVER || step >= ReviewSchedule.LEARNED_STEP;
+            return due == NEVER || due != RESTING && memory != null && memory.stability() >= MASTERED_DAYS;
         }
 
         boolean isDue(long today) {
-            return due != NEVER && due <= today;
+            return due >= 0 && due <= today;
         }
+    }
+
+    /** Everything one answer can change. */
+    record Snapshot(Map<String, State> states, Day day, int level) {
     }
 
     /**
@@ -111,16 +137,44 @@ final class CourseProgress {
         save();
     }
 
+    static synchronized void put(String id, State state) {
+        load();
+        states.put(id, state);
+        save();
+    }
+
+    static synchronized Snapshot snapshot() {
+        return new Snapshot(all(), day, level);
+    }
+
+    /** Takes back what changed since. */
+    static synchronized void restore(Snapshot before) {
+        load();
+        states = new LinkedHashMap<>(before.states());
+        day = before.day();
+        level = before.level();
+        save();
+    }
+
     private static void save() {
         final StringBuilder out = new StringBuilder(32 + states.size() * 16);
         out.append(day.day()).append('\t').append(day.started()).append('\t').append(day.reviewed())
                 .append('\t').append(level);
         for (Map.Entry<String, State> entry : states.entrySet()) {
-            out.append('\n').append(entry.getKey()).append('\t').append(entry.getValue().step())
-                    .append('\t').append(entry.getValue().due());
+            final State state = entry.getValue();
+            final Memory memory = state.memory();
+            out.append('\n').append(entry.getKey())
+                    .append('\t').append(memory == null ? 0 : rounded(memory.stability()))
+                    .append('\t').append(memory == null ? 0 : rounded(memory.difficulty()))
+                    .append('\t').append(state.last()).append('\t').append(state.due())
+                    .append('\t').append(state.lapses());
         }
         read = out.toString();
         Settings.LYRICS_COURSE_PROGRESS.save(read);
+    }
+
+    private static double rounded(double value) {
+        return Math.rint(value * 1000) / 1000;
     }
 
     /** Also notices when an import of settings replaced the progress. */
@@ -141,8 +195,12 @@ final class CourseProgress {
                     level = Math.max(CourseItems.HARDEST,
                             Math.min(CourseItems.EASIEST, Integer.parseInt(cells[3])));
                 } else if (cells.length == 3) {
-                    states.put(cells[0], new State(Math.max(0, Math.min(Integer.parseInt(cells[1]),
-                            ReviewSchedule.LAST_STEP)), Long.parseLong(cells[2])));
+                    states.put(cells[0], State.ofStep(Integer.parseInt(cells[1]), Long.parseLong(cells[2])));
+                } else if (cells.length == 6) {
+                    final double stability = Double.parseDouble(cells[1]);
+                    final double difficulty = Double.parseDouble(cells[2]);
+                    states.put(cells[0], new State(stability > 0 ? new Memory(stability, difficulty) : null,
+                            Long.parseLong(cells[3]), Long.parseLong(cells[4]), Integer.parseInt(cells[5])));
                 }
             } catch (NumberFormatException ex) {
                 // The other lines are still good.

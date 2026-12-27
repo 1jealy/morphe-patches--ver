@@ -64,6 +64,11 @@ public final class Course {
     public record Today(int started, int limit, int reviewed, int waiting) {
     }
 
+    private record Undo(Card card, CourseProgress.Snapshot progress, Map<String, Integer> again, int answers) {
+    }
+
+    /** Times a card is forgotten before it rests, so that a few hard ones do not take up every day. */
+    static final int LAPSES_TO_REST = 5;
     /** The rest of a level is still taught after the next one begins, so a few hard words hold nobody up. */
     static final float LEVEL_SHARE = 0.9f;
     /** Reviews for each new card, which is a bit more than the schedule asks for on average. */
@@ -81,6 +86,9 @@ public final class Course {
     /** The cards that were forgotten in this sitting, by the answer after which they come back. */
     private final Map<String, Integer> again = new LinkedHashMap<>();
     private int answers;
+    /** What the last answer changed. Null if there is nothing to take back. */
+    @Nullable
+    private Undo undo;
 
     Course(CourseItems items) {
         this.items = items;
@@ -313,7 +321,9 @@ public final class Course {
                 .orElseGet(() -> second.stream().filter(untouched).findFirst().orElse(null));
     }
 
-    public synchronized void answer(Card card, Reply reply) {
+    /** @return Whether the card rests from now on, as it was forgotten too often. */
+    public synchronized boolean answer(Card card, Reply reply) {
+        undo = new Undo(card, CourseProgress.snapshot(), new LinkedHashMap<>(again), answers);
         final long today = ReviewSchedule.today();
         final Item item = card.item();
         final State before = CourseProgress.find(item.id());
@@ -321,8 +331,10 @@ public final class Course {
         Day day = CourseProgress.day(today);
         answers++;
         final boolean repeated = again.remove(item.id()) != null;
-        changed.put(item.id(), after(before, reply, today));
-        if (reply == Reply.FORGOT) {
+        final State after = after(before, reply, today);
+        final boolean rests = after.due() == CourseProgress.RESTING;
+        changed.put(item.id(), after);
+        if (reply == Reply.FORGOT && !rests) {
             again.put(item.id(), answers + CARDS_BETWEEN);
         }
         if (reply != Reply.ALREADY && before == null) {
@@ -334,15 +346,55 @@ public final class Course {
             day = new Day(today, day.started(), day.reviewed() + 1);
         }
         CourseProgress.save(changed, day);
+        return rests;
+    }
+
+    /** Takes the last answer back and returns its card, or null if there is none. */
+    @Nullable
+    public synchronized Card undo() {
+        final Undo last = undo;
+        if (last == null) {
+            return null;
+        }
+        undo = null;
+        CourseProgress.restore(last.progress());
+        again.clear();
+        again.putAll(last.again());
+        answers = last.answers();
+        return last.card();
+    }
+
+    /** The cards that were forgotten too often. */
+    public List<Item> resting() {
+        final List<Item> resting = new ArrayList<>();
+        for (Map.Entry<String, State> entry : CourseProgress.all().entrySet()) {
+            final Item item = entry.getValue().due() == CourseProgress.RESTING ? items.find(entry.getKey()) : null;
+            if (item != null) {
+                resting.add(item);
+            }
+        }
+        resting.sort(Comparator.comparing(Item::level).reversed().thenComparing(Item::id));
+        return resting;
+    }
+
+    /** Asks for a resting card again from today on, as if it was a new one. */
+    public synchronized void resume(Item item) {
+        undo = null;
+        CourseProgress.put(item.id(), State.waiting(ReviewSchedule.today()));
     }
 
     private static State after(@Nullable State before, Reply reply, long today) {
         return switch (reply) {
-            case ALREADY -> new State(ReviewSchedule.LAST_STEP, CourseProgress.NEVER);
-            case FORGOT -> new State(0, today);
-            case KNEW -> {
-                final int step = Math.min(before == null ? 1 : before.step() + 1, ReviewSchedule.LAST_STEP);
-                yield new State(step, today + ReviewSchedule.days(step));
+            case ALREADY -> State.waiting(CourseProgress.NEVER);
+            case FORGOT, KNEW -> {
+                final boolean knew = reply == Reply.KNEW;
+                final Memory memory = before == null ? null : before.memory();
+                // The clock of the phone can have been set back since.
+                final long days = memory == null ? 0 : Math.max(0, today - before.last());
+                final Memory now = memory == null ? Memory.first(knew) : memory.after(knew, days);
+                final int lapses = (before == null ? 0 : before.lapses()) + (!knew && days > 0 ? 1 : 0);
+                yield new State(now, today, knew ? today + now.days()
+                        : lapses >= LAPSES_TO_REST ? CourseProgress.RESTING : today, lapses);
             }
         };
     }
@@ -352,7 +404,7 @@ public final class Course {
         final int level = level();
         for (Item kanji : kanjiOf(word)) {
             if (kanji.level() >= level && untouched(kanji)) {
-                changed.put(kanji.id(), new State(0, today + 1));
+                changed.put(kanji.id(), State.waiting(today + 1));
             }
         }
     }

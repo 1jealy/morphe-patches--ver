@@ -16,6 +16,7 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -102,6 +103,8 @@ final class CourseCard extends LinearLayout {
     private Card card;
     private boolean answerShown;
     private int requestId;
+    /** Right after an answer, until the next card is opened or closed. */
+    private boolean canUndo;
 
     /** The texts of the lyrics the card was made for. Null before the first ones. */
     @Nullable
@@ -223,6 +226,7 @@ final class CourseCard extends LinearLayout {
         removeCallbacks(hideDone);
         card = next;
         answerShown = false;
+        canUndo = false;
         fill();
     }
 
@@ -299,6 +303,7 @@ final class CourseCard extends LinearLayout {
                 speaker.speak(item.form());
             });
         } else {
+            addUndo(head);
             views.addEntryAction(head, str("morphe_music_lyrics_course_show"), true, this::showAnswer);
             setOnClickListener(v -> showAnswer());
         }
@@ -316,8 +321,47 @@ final class CourseCard extends LinearLayout {
     private void showAnswer() {
         if (card != null && !answerShown) {
             answerShown = true;
+            canUndo = false;
             fill();
         }
+    }
+
+    /** The buttons are easy to miss while listening. */
+    private void addUndo(LinearLayout row) {
+        if (canUndo) {
+            final Button undo = views.addEntryAction(row, "↶", false, this::undo);
+            undo.setContentDescription(str("morphe_music_lyrics_study_review_undo"));
+            // The arrow is drawn much smaller than letters of the same size.
+            undo.setTextSize(24);
+        }
+    }
+
+    private void undo() {
+        final Course answered = course;
+        if (answered == null) {
+            return;
+        }
+        final SongItems inSong = song;
+        final int request = ++requestId;
+        show(null);
+        Utils.runOnBackgroundThread(() -> {
+            try {
+                final Card before = answered.undo();
+                // A card that was resumed on the study screen since ends the undo.
+                final Card shown = before == null ? answered.next(inSong.texts()) : before;
+                Utils.runOnMainThread(() -> {
+                    if (request == requestId) {
+                        show(shown);
+                        if (before != null) {
+                            // Its answer was already seen.
+                            showAnswer();
+                        }
+                    }
+                });
+            } catch (RuntimeException ex) {
+                Logger.printException(() -> "Could not take the answer back", ex);
+            }
+        });
     }
 
     private void close() {
@@ -386,7 +430,7 @@ final class CourseCard extends LinearLayout {
         Utils.runOnBackgroundThread(() -> {
             try {
                 final int before = answered.level();
-                answered.answer(asked, reply);
+                final boolean rests = answered.answer(asked, reply);
                 CourseReminder.dismiss();
                 final int level = answered.level();
                 final Card next = answered.next(inSong.texts());
@@ -395,10 +439,15 @@ final class CourseCard extends LinearLayout {
                     if (level < before) {
                         Utils.showToastLong(str("morphe_music_lyrics_course_level_done", before, level));
                     }
+                    if (rests) {
+                        Utils.showToastLong(str("morphe_music_lyrics_course_rests", asked.item().form()));
+                    }
                     if (request != requestId) {
                         return;
                     }
                     show(next);
+                    canUndo = true;
+                    fill();
                     if (next == null) {
                         showDone(level, words);
                     }
@@ -410,8 +459,13 @@ final class CourseCard extends LinearLayout {
     }
 
     private void showDone(int level, Course.Count words) {
-        views.addText(this, str("morphe_music_lyrics_course_done", level, words.mastered(), words.learning(),
-                words.total()), 15).setPadding(0, Dim.dp8, Dim.dp8, Dim.dp8);
+        final LinearLayout row = views.row();
+        final TextView done = CustomDialog.createSecondaryText(getContext(), str("morphe_music_lyrics_course_done",
+                level, words.mastered(), words.learning(), words.total()), 15);
+        done.setPadding(0, Dim.dp8, Dim.dp8, Dim.dp8);
+        row.addView(done, views.weighted());
+        addUndo(row);
+        addView(row);
         setOnClickListener(v -> show(null));
         updateVisibility();
         postDelayed(hideDone, DONE_MILLISECONDS);
