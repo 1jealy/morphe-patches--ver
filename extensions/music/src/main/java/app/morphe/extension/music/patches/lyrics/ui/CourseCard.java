@@ -154,7 +154,7 @@ final class CourseCard extends LinearLayout {
                 final Course loaded = Course.get();
                 if (loaded != null) {
                     final SongItems found = japanese ? songItems(texts) : SongItems.NONE;
-                    result = new Found(loaded, found, loaded.next(found.texts()));
+                    result = new Found(loaded, found, loaded.first(trackKey, found.texts()));
                 }
             } catch (RuntimeException ex) {
                 Logger.printException(() -> "Could not choose a card", ex);
@@ -435,6 +435,7 @@ final class CourseCard extends LinearLayout {
                 final int level = answered.level();
                 final Card next = answered.next(inSong.texts());
                 final Course.Count words = answered.words(level);
+                final boolean asksAgain = answered.asksAgain();
                 Utils.runOnMainThread(() -> {
                     if (level < before) {
                         Utils.showToastLong(str("morphe_music_lyrics_course_level_done", before, level));
@@ -449,7 +450,9 @@ final class CourseCard extends LinearLayout {
                     canUndo = true;
                     fill();
                     if (next == null) {
-                        showDone(level, words);
+                        showDone(asksAgain ? str("morphe_music_lyrics_course_next_song")
+                                : str("morphe_music_lyrics_course_done",
+                                level, words.mastered(), words.learning(), words.total()));
                     }
                 });
             } catch (RuntimeException ex) {
@@ -458,10 +461,9 @@ final class CourseCard extends LinearLayout {
         });
     }
 
-    private void showDone(int level, Course.Count words) {
+    private void showDone(String text) {
         final LinearLayout row = views.row();
-        final TextView done = CustomDialog.createSecondaryText(getContext(), str("morphe_music_lyrics_course_done",
-                level, words.mastered(), words.learning(), words.total()), 15);
+        final TextView done = CustomDialog.createSecondaryText(getContext(), text, 15);
         done.setPadding(0, Dim.dp8, Dim.dp8, Dim.dp8);
         row.addView(done, views.weighted());
         addUndo(row);

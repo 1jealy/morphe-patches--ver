@@ -19,8 +19,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import app.morphe.extension.music.patches.lyrics.study.CourseItems.Item;
@@ -77,6 +79,8 @@ public final class Course {
     /** How many other cards come before one that was forgotten. */
     private static final int CARDS_BETWEEN = 4;
     private static final int DEFAULT_LIMIT = 5;
+    /** How many cards that were left without an answer are not shown again on the next songs. */
+    private static final int MAX_PASSED = 5;
 
     private static final String DECK_FILE = "morphe_study_deck.tsv";
 
@@ -86,6 +90,14 @@ public final class Course {
     /** The cards that were forgotten in this sitting, by the answer after which they come back. */
     private final Map<String, Integer> again = new LinkedHashMap<>();
     private int answers;
+    /** After which answer each card was answered last in this sitting. */
+    private final Map<String, Integer> answeredAt = new HashMap<>();
+    /** The cards of the last songs that were not answered. */
+    private final Set<String> passed = new LinkedHashSet<>();
+    /** The card that waits for an answer. */
+    @Nullable
+    private String asked;
+    private String song = "";
     /** What the last answer changed. Null if there is nothing to take back. */
     @Nullable
     private Undo undo;
@@ -246,22 +258,100 @@ public final class Course {
     }
 
     /**
-     * The next card, or null if today's are done.
+     * The first card of a song. Each song brings one, and another one than the song before if there is any.
+     * Once today's cards are done, it is one that was learned already.
      *
-     * @param song The words of the playing song by {@link Item#id()}, each with the line it is in.
+     * @param words As for {@link #next}.
      */
     @Nullable
-    public synchronized Card next(Map<String, String> song) {
+    public synchronized Card first(String songKey, Map<String, String> words) {
+        if (!songKey.equals(song)) {
+            song = songKey;
+            if (asked != null) {
+                passed.remove(asked);
+                passed.add(asked);
+                if (passed.size() > MAX_PASSED) {
+                    passed.remove(passed.iterator().next());
+                }
+            }
+        }
+        Card card = choose(words, passed);
+        if (card == null) {
+            card = learned(words);
+        }
+        if (card == null && !again.isEmpty()) {
+            card = card(items.find(again.keySet().iterator().next()), false, words);
+        }
+        if (card == null) {
+            card = choose(words, Set.of());
+        }
+        return asked(card);
+    }
+
+    /**
+     * The next card of the same song, or null if today's are done. One that was just forgotten then
+     * waits for the next song, instead of being asked for over and over.
+     *
+     * @param words The words of the playing song by {@link Item#id()}, each with the line it is in.
+     */
+    @Nullable
+    public synchronized Card next(Map<String, String> words) {
+        return asked(choose(words, Set.of()));
+    }
+
+    /** Whether a forgotten card waits for the next song. */
+    public synchronized boolean asksAgain() {
+        return !again.isEmpty();
+    }
+
+    @Nullable
+    private Card asked(@Nullable Card card) {
+        asked = card == null ? null : card.item().id();
+        return card;
+    }
+
+    /** A card that is not due yet, or a forgotten one. Those of the song and those not seen for long come first. */
+    @Nullable
+    private Card learned(Map<String, String> words) {
+        final long today = ReviewSchedule.today();
+        final Map<String, State> states = CourseProgress.all();
+        Item best = null;
+        final Comparator<Item> order = Comparator
+                .comparing((Item item) -> answers > 0 && answeredAt.getOrDefault(item.id(), 0) == answers)
+                .thenComparing(item -> !again.containsKey(item.id()))
+                .thenComparing(item -> !words.containsKey(item.id()))
+                .thenComparing(item -> answeredAt.getOrDefault(item.id(), 0))
+                .thenComparing(item -> states.get(item.id()).last())
+                .thenComparing(Item::id);
+        for (Map.Entry<String, State> entry : states.entrySet()) {
+            final State state = entry.getValue();
+            final Item item = passed.contains(entry.getKey())
+                    || !again.containsKey(entry.getKey()) && !isEarly(state, today) ? null : items.find(entry.getKey());
+            if (item != null && (best == null || order.compare(item, best) < 0)) {
+                best = item;
+            }
+        }
+        return best == null ? null : card(best, false, words);
+    }
+
+    private static boolean isEarly(@Nullable State state, long today) {
+        return state != null && state.memory() != null && state.due() > today;
+    }
+
+    @Nullable
+    private Card choose(Map<String, String> song, Set<String> without) {
         final long today = ReviewSchedule.today();
         final Map<String, State> states = CourseProgress.all();
         again.keySet().removeIf(id -> states.get(id) == null || items.find(id) == null);
         for (Map.Entry<String, Integer> entry : again.entrySet()) {
-            if (entry.getValue() <= answers) {
+            if (entry.getValue() <= answers && !without.contains(entry.getKey())) {
                 return card(items.find(entry.getKey()), false, song);
             }
         }
         final Day day = CourseProgress.day(today);
         final List<Item> due = due(states, today);
+        final boolean caughtUp = due.size() <= maxReviews();
+        due.removeIf(item -> without.contains(item.id()));
         final boolean reviews = !due.isEmpty() && day.reviewed() < maxReviews();
         if (reviews) {
             for (Item item : due) {
@@ -271,17 +361,14 @@ public final class Course {
             }
         }
         // After a break the words that were started come first, so that they do not pile up.
-        final Item fresh = day.started() < limit() && due.size() <= maxReviews() ? fresh(song, day) : null;
+        final Item fresh = day.started() < limit() && caughtUp ? fresh(song, day, without) : null;
         if (fresh != null && song.containsKey(fresh.id())) {
             return card(fresh, true, song);
         }
         if (reviews) {
             return card(due.get(0), false, song);
         }
-        if (fresh != null) {
-            return card(fresh, true, song);
-        }
-        return again.isEmpty() ? null : card(items.find(again.keySet().iterator().next()), false, song);
+        return fresh == null ? null : card(fresh, true, song);
     }
 
     private static Card card(Item item, boolean fresh, Map<String, String> song) {
@@ -289,32 +376,32 @@ public final class Course {
     }
 
     @Nullable
-    private Item fresh(Map<String, String> song, Day day) {
+    private Item fresh(Map<String, String> song, Day day, Set<String> without) {
+        final Predicate<Item> free = item -> !without.contains(item.id()) && untouched(item);
         final int level = level();
         for (String id : song.keySet()) {
             final Item item = items.find(id);
-            if (item != null && item.kind() == Kind.WORD && item.level() >= level && untouched(item)) {
+            if (item != null && item.kind() == Kind.WORD && item.level() >= level && free.test(item)) {
                 return item;
             }
         }
         if (day.started() == 0) {
             // What is left of the earlier levels, one a day.
             for (int earlier = CourseItems.EASIEST; earlier > level; earlier--) {
-                final Item left = firstUntouched(items.words(earlier), items.kanji(earlier));
+                final Item left = first(free, items.words(earlier), items.kanji(earlier));
                 if (left != null) {
                     return left;
                 }
             }
         }
-        return words(level).share() >= LEVEL_SHARE ? firstUntouched(items.kanji(level), items.words(level))
-                : firstUntouched(items.words(level), items.kanji(level));
+        return words(level).share() >= LEVEL_SHARE ? first(free, items.kanji(level), items.words(level))
+                : first(free, items.words(level), items.kanji(level));
     }
 
     @Nullable
-    private static Item firstUntouched(List<Item> first, List<Item> second) {
-        final Predicate<Item> untouched = Course::untouched;
-        return first.stream().filter(untouched).findFirst()
-                .orElseGet(() -> second.stream().filter(untouched).findFirst().orElse(null));
+    private static Item first(Predicate<Item> free, List<Item> first, List<Item> second) {
+        return first.stream().filter(free).findFirst()
+                .orElseGet(() -> second.stream().filter(free).findFirst().orElse(null));
     }
 
     /** @return Whether the card rests from now on, as it was forgotten too often. */
@@ -326,8 +413,13 @@ public final class Course {
         final Map<String, State> changed = new HashMap<>();
         Day day = CourseProgress.day(today);
         answers++;
+        answeredAt.put(item.id(), answers);
+        passed.remove(item.id());
+        asked = null;
         final boolean repeated = again.remove(item.id()) != null;
-        final State after = after(before, reply, today);
+        // Asked for only because today's cards were done, which says nothing new about when it is due.
+        final boolean early = !repeated && isEarly(before, today);
+        final State after = early && reply == Reply.KNEW ? before : after(before, reply, today);
         final boolean rests = after.due() == CourseProgress.RESTING;
         changed.put(item.id(), after);
         if (reply == Reply.FORGOT && !rests) {
@@ -338,7 +430,7 @@ public final class Course {
             if (item.kind() == Kind.WORD) {
                 startKanji(item, today, changed);
             }
-        } else if (reply != Reply.ALREADY && !repeated) {
+        } else if (reply != Reply.ALREADY && !repeated && !early) {
             day = new Day(today, day.started(), day.reviewed() + 1);
         }
         CourseProgress.save(changed, day);
@@ -357,6 +449,8 @@ public final class Course {
         again.clear();
         again.putAll(last.again());
         answers = last.answers();
+        answeredAt.remove(last.card().item().id());
+        asked = last.card().item().id();
         return last.card();
     }
 

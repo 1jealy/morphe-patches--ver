@@ -1054,6 +1054,7 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_course_knew">Knew it</string>
     <string name="morphe_music_lyrics_course_already">Already know</string>
     <string name="morphe_music_lyrics_course_done">Done for today. N%1$s words: %2$s of %4$s mastered, %3$s learning</string>
+    <string name="morphe_music_lyrics_course_next_song">Today\'s cards are done. The word you did not know comes back with the next song</string>
     <string name="morphe_music_lyrics_course_level_done">N%1$s is done. Now N%2$s begins</string>
     <string name="morphe_music_lyrics_course_loading">Counting the words…</string>
     <string name="morphe_music_lyrics_course_level">Learning N%s</string>

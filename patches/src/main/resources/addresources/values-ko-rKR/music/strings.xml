@@ -983,6 +983,7 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_course_knew">알아요</string>
   <string name="morphe_music_lyrics_course_already">이미 알아요</string>
   <string name="morphe_music_lyrics_course_done">오늘 카드를 다 봤어요. N%1$s 단어 %4$s개 중 %2$s개 익힘, %3$s개 배우는 중</string>
+  <string name="morphe_music_lyrics_course_next_song">오늘 카드를 다 봤어요. 모르는 단어는 다음 노래에서 다시 물어볼게요</string>
   <string name="morphe_music_lyrics_course_level_done">N%1$s를 익혔어요. 이제 N%2$s를 시작합니다</string>
   <string name="morphe_music_lyrics_course_loading">단어를 세는 중…</string>
   <string name="morphe_music_lyrics_course_level">N%s 배우는 중</string>

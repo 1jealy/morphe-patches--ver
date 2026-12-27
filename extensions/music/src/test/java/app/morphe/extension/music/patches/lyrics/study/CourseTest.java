@@ -142,10 +142,71 @@ public class CourseTest {
     }
 
     @Test
-    public void aForgottenCardComesBackSoonerIfNothingElseIsLeft() {
+    public void aForgottenCardWaitsForTheNextSongIfNothingElseIsLeft() {
         final Course course = ofWords(1, 5);
-        course.answer(course.next(NO_SONG), Reply.FORGOT);
-        assertEquals("w0", course.next(NO_SONG).item().form());
+        course.answer(course.first("song 1", NO_SONG), Reply.FORGOT);
+        assertNull("Not over and over", course.next(NO_SONG));
+        assertTrue(course.asksAgain());
+        final Card again = course.first("song 2", NO_SONG);
+        assertEquals("w0", again.item().form());
+        course.answer(again, Reply.KNEW);
+        assertNull(course.next(NO_SONG));
+        assertFalse(course.asksAgain());
+    }
+
+    @Test
+    public void aNewSongBringsAnotherCardIfTheLastOneWasNotAnswered() {
+        final Course course = ofWords(20, 5);
+        assertEquals("w0", course.first("song 1", NO_SONG).item().form());
+        assertEquals("The same song keeps it", "w0", course.first("song 1", NO_SONG).item().form());
+        assertEquals("w1", course.first("song 2", NO_SONG).item().form());
+        assertEquals("w2", course.first("song 3", NO_SONG).item().form());
+        assertEquals("w3", course.first("song 4", Map.of("ww3", "line", "ww0", "line")).item().form());
+        assertEquals("w4", course.first("song 5", NO_SONG).item().form());
+        assertEquals("w5", course.first("song 6", NO_SONG).item().form());
+        assertEquals("They come back later", "w0", course.first("song 7", NO_SONG).item().form());
+        assertEquals("The only card there is", "w0", ofOne("song 1", "song 2").item().form());
+    }
+
+    private static Card ofOne(String... songs) {
+        final Course course = ofWords(1, 5);
+        Card card = null;
+        for (String song : songs) {
+            card = course.first(song, NO_SONG);
+        }
+        return card;
+    }
+
+    @Test
+    public void everySongBringsACardOnceTodaysAreDone() {
+        final Course course = ofWords(20, 5);
+        for (int i = 0; i < 5; i++) {
+            course.answer(course.next(NO_SONG), i == 4 ? Reply.FORGOT : Reply.KNEW);
+        }
+        assertNull(course.next(NO_SONG));
+        final String before = Settings.LYRICS_COURSE_PROGRESS.get();
+
+        final Card inSong = course.first("song 1", Map.of("ww2", "the line"));
+        assertEquals("One of the song", "w2", inSong.item().form());
+        assertEquals("the line", inSong.line());
+        assertFalse(inSong.fresh());
+        course.answer(inSong, Reply.KNEW);
+        assertEquals("Knowing it early changes nothing", before, Settings.LYRICS_COURSE_PROGRESS.get());
+        assertNull(course.next(NO_SONG));
+
+        final Card forgotten = course.first("song 2", NO_SONG);
+        assertEquals("w4", forgotten.item().form());
+        course.answer(forgotten, Reply.KNEW);
+        final Set<String> shown = new HashSet<>();
+        for (int i = 3; i < 6; i++) {
+            final Card card = course.first("song " + i, NO_SONG);
+            shown.add(card.item().form());
+            course.answer(card, i == 5 ? Reply.FORGOT : Reply.KNEW);
+        }
+        assertEquals("Those not seen for the longest", Set.of("w0", "w1", "w3"), shown);
+        assertNull(course.next(NO_SONG));
+        assertEquals("No new cards beyond the limit", 5, course.today().started());
+        assertEquals(0, course.today().reviewed());
     }
 
     @Test
@@ -385,7 +446,7 @@ public class CourseTest {
         final long today = ReviewSchedule.today();
         CourseProgress.put("ww0", new State(new Memory(46, 2.1), today - 46, today, 0));
         course.answer(course.next(NO_SONG), Reply.FORGOT);
-        course.answer(course.next(NO_SONG), Reply.KNEW);
+        course.answer(course.first("next song", NO_SONG), Reply.KNEW);
         final State after = CourseProgress.find("ww0");
         assertTrue(after.due() >= today + 2 && after.due() < today + 10);
         assertEquals(1, after.lapses());
