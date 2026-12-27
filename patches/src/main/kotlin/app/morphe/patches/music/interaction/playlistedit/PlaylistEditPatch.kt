@@ -29,7 +29,7 @@ private const val EXTENSION_CLASS =
 @Suppress("unused")
 val playlistEditPatch = patch(
     name = "Playlist editor",
-    description = "Adds an item to the menu of playlists to select several songs, " +
+    description = "Adds an item to the menu of playlists, and of the songs in them, to select several songs, " +
             "and to remove or move them together.",
 ) {
     dependsOn(

@@ -401,21 +401,21 @@ Pausing crossfade to watch a music video can leave some videos black. Pausing cr
 
     <!-- interaction.playlistedit.playlistEditPatch -->
     <string name="morphe_music_playlist_edit_title">Edit several songs of playlists</string>
-    <string name="morphe_music_playlist_edit_summary">Adds an item to the menu of playlists to select several songs, and to remove or move them together</string>
+    <string name="morphe_music_playlist_edit_summary">Adds an item to the menu of your playlists, and of the songs in them, to select several songs, and to remove or move them together</string>
     <string name="morphe_music_playlist_edit_menu">Edit several songs</string>
     <string name="morphe_music_playlist_edit_search">Search by title or artist</string>
     <string name="morphe_music_playlist_edit_loading">Loading songs: %s</string>
     <string name="morphe_music_playlist_edit_load_failed">The songs could not be loaded. Open the playlist once, then try again</string>
     <string name="morphe_music_playlist_edit_retry">Try again</string>
     <string name="morphe_music_playlist_edit_signed_out">Sign in and open a playlist first</string>
-    <string name="morphe_music_playlist_edit_hint">Songs: %s. Tap to select, or hold and drag to select several</string>
+    <string name="morphe_music_playlist_edit_hint">Songs: %s. Tap to select, then move or remove them below. Hold and drag to select several at once</string>
     <string name="morphe_music_playlist_edit_selected">Songs: %1$s, selected: %2$s</string>
     <string name="morphe_music_playlist_edit_all">Select all</string>
     <string name="morphe_music_playlist_edit_none">Clear selection</string>
     <string name="morphe_music_playlist_edit_repeated">Select duplicates</string>
     <string name="morphe_music_playlist_edit_no_repeated">There are no duplicates</string>
     <string name="morphe_music_playlist_edit_move">Move</string>
-    <string name="morphe_music_playlist_edit_move_hint">Moving: %s. Tap the song they should go above</string>
+    <string name="morphe_music_playlist_edit_move_hint">Where should they go? Songs: %s. Tap the song they should go above</string>
     <string name="morphe_music_playlist_edit_top">To the top</string>
     <string name="morphe_music_playlist_edit_bottom">To the bottom</string>
     <string name="morphe_music_playlist_edit_cancel">Cancel</string>
@@ -1014,13 +1014,15 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_course_card_title">Word cards on the lyrics</string>
     <string name="morphe_music_lyrics_course_card_summary">Teaches the words and kanji of one JLPT level after the other, from N5. Tap a card to see its meaning. Words of the playing song come first</string>
     <string name="morphe_music_lyrics_course_new_cards_title">New cards a day</string>
-    <string name="morphe_music_lyrics_course_new_cards_summary">Reviews are added to these. After a break, the words you started come back first</string>
+    <string name="morphe_music_lyrics_course_new_cards_summary">Reviews are added to these. The more new cards you see, the more reviews there are from the next day on</string>
     <string name="morphe_music_lyrics_course_new_cards_3">3 cards</string>
     <string name="morphe_music_lyrics_course_new_cards_5">5 cards</string>
     <string name="morphe_music_lyrics_course_new_cards_10">10 cards</string>
     <string name="morphe_music_lyrics_course_new_cards_15">15 cards</string>
     <string name="morphe_music_lyrics_course_new_cards_20">20 cards</string>
+    <string name="morphe_music_lyrics_course_new_cards_off">No limit</string>
     <string name="morphe_music_lyrics_course_new_cards">New a day: %s</string>
+    <string name="morphe_music_lyrics_course_new_cards_unlimited">New a day: no limit</string>
     <string name="morphe_music_lyrics_course_hide_answer_title">Hide the answer in the lyrics</string>
     <string name="morphe_music_lyrics_course_hide_answer_summary">While a card asks for a word, the lines with that word show no pronunciation and translation until you tap Show</string>
     <string name="morphe_music_lyrics_course_play">Hear the line</string>
@@ -1061,6 +1063,7 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_course_words">Words: %1$s of %2$s mastered, %3$s learning</string>
     <string name="morphe_music_lyrics_course_kanji_count">Kanji: %1$s of %2$s mastered, %3$s learning</string>
     <string name="morphe_music_lyrics_course_today">Today: %1$s of %2$s new cards, %3$s reviews done, %4$s left</string>
+    <string name="morphe_music_lyrics_course_today_unlimited">Today: %1$s new cards, %2$s reviews done, %3$s left</string>
     <string name="morphe_music_lyrics_course_hint">The cards appear on the lyrics while a song plays. Words you know come back after longer and longer breaks, words you forget sooner. A word is mastered once you are likely to remember it for three weeks. The next level begins when 90 percent of the words and kanji are, and the rest stays in the cards. The levels come from unofficial lists</string>
     <string name="morphe_music_lyrics_course_card_on">Cards: on</string>
     <string name="morphe_music_lyrics_course_card_off">Cards: off</string>

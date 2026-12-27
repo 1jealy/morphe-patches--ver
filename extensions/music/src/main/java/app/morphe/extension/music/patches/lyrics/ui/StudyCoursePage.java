@@ -43,7 +43,7 @@ import app.morphe.extension.shared.ui.SheetBottomDialog.SlideDialog;
 /** How far the user is on each JLPT level, and which words the cards on the lyrics are from. */
 final class StudyCoursePage extends LyricsStudyDialog.Page {
 
-    private static final String[] NEW_CARDS = {"3", "5", "10", "15", "20"};
+    private static final String[] NEW_CARDS = {"3", "5", "10", "15", "20", "off"};
     private static final String[] REMINDERS = {"8", "12", "18", "20", "22", "off"};
     private static final int MAX_RESTING = 30;
     /** Goes on when the study screen is closed. */
@@ -125,8 +125,10 @@ final class StudyCoursePage extends LyricsStudyDialog.Page {
             }
         }
         final Today today = shown.today();
-        views.addText(content, str("morphe_music_lyrics_course_today", today.started(), today.limit(),
-                today.reviewed(), today.waiting()), 15);
+        final boolean unlimited = today.limit() == Course.UNLIMITED;
+        views.addText(content, unlimited ? str("morphe_music_lyrics_course_today_unlimited", today.started(),
+                today.reviewed(), today.waiting()) : str("morphe_music_lyrics_course_today", today.started(),
+                today.limit(), today.reviewed(), today.waiting()), 15);
         views.addSecondary(content, str("morphe_music_lyrics_course_hint"), 14);
 
         final boolean cardOn = Settings.LYRICS_COURSE_CARD.get();
@@ -136,7 +138,8 @@ final class StudyCoursePage extends LyricsStudyDialog.Page {
             Settings.LYRICS_COURSE_CARD.save(!cardOn);
             reload();
         });
-        views.addAction(actions, str("morphe_music_lyrics_course_new_cards", Course.limit()), false,
+        views.addAction(actions, unlimited ? str("morphe_music_lyrics_course_new_cards_unlimited")
+                        : str("morphe_music_lyrics_course_new_cards", Course.limit()), false,
                 this::chooseNewCards);
         if (cardOn) {
             views.addAction(views.addActions(content), str("morphe_music_lyrics_course_reminder",

@@ -326,6 +326,21 @@ final class PlaylistTagsProto {
     }
 
     /**
+     * @return The song a menu item removes from a playlist, or null if it does something else.
+     */
+    @Nullable
+    static PlaylistMenus.Song removedSong(ProtoMessage item) {
+        for (int renderer : MENU_ITEM_RENDERERS) {
+            var edit = item.messagePath(renderer, MENU_ITEM_COMMAND, PLAYLIST_EDIT_ENDPOINT);
+            String playlist = edit.stringField(PLAYLIST_EDIT_ID);
+            var action = isPlaylistId(playlist) ? removeAction(item, playlist) : null;
+            String setId = action == null ? "" : action.stringField(EDIT_ACTION_SET_VIDEO_ID);
+            if (!setId.isEmpty()) return new PlaylistMenus.Song(playlist, setId);
+        }
+        return null;
+    }
+
+    /**
      * @return The single remove action of a menu item for a playlist, or null if it has none.
      */
     @Nullable

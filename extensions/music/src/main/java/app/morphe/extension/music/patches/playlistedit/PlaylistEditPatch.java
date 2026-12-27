@@ -34,7 +34,7 @@ import app.morphe.extension.shared.theme.ThemeUtils;
 import app.morphe.extension.shared.ui.CustomDialog;
 import app.morphe.extension.shared.ui.Dim;
 
-/** Adds an item to the menu of playlists that opens a screen to edit several songs at once. */
+/** Adds an item to the menu of playlists, and of the songs in them, that opens a screen to edit several songs at once. */
 @SuppressWarnings("unused")
 public final class PlaylistEditPatch {
 
@@ -64,7 +64,9 @@ public final class PlaylistEditPatch {
             return;
         }
         try {
-            final String playlistId = PlaylistMenus.playlistOf(menu);
+            // Most look for it in the menu of a song, which is then selected already.
+            final PlaylistMenus.Song song = PlaylistMenus.removableSongOf(menu);
+            final String playlistId = song != null ? song.playlist() : PlaylistMenus.playlistOf(menu);
             if (playlistId == null || NOT_EDITABLE.contains(playlistId)) {
                 return;
             }
@@ -81,7 +83,7 @@ public final class PlaylistEditPatch {
                 final Activity activity = Utils.getActivity();
                 final Context context = activity != null ? activity : container.getContext();
                 dialog.dismiss();
-                PlaylistEditDialog.show(context, playlistId);
+                PlaylistEditDialog.show(context, playlistId, song == null ? null : song.setId());
             }), 0, new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         } catch (Exception ex) {

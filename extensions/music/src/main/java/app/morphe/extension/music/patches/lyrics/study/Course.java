@@ -79,6 +79,7 @@ public final class Course {
     /** How many other cards come before one that was forgotten. */
     private static final int CARDS_BETWEEN = 4;
     private static final int DEFAULT_LIMIT = 5;
+    public static final int UNLIMITED = Integer.MAX_VALUE;
     /** How many cards that were left without an answer are not shown again on the next songs. */
     private static final int MAX_PASSED = 5;
 
@@ -166,7 +167,11 @@ public final class Course {
         return items.fromDeck();
     }
 
+    /** Cards for each day, or {@link #UNLIMITED}. */
     public static int limit() {
+        if ("off".equals(Settings.LYRICS_COURSE_NEW_CARDS.get())) {
+            return UNLIMITED;
+        }
         try {
             return Math.max(1, Integer.parseInt(Settings.LYRICS_COURSE_NEW_CARDS.get()));
         } catch (NumberFormatException ex) {
@@ -175,7 +180,7 @@ public final class Course {
     }
 
     private static int maxReviews() {
-        return Math.max(MIN_REVIEWS, limit() * REVIEWS_PER_NEW);
+        return limit() == UNLIMITED ? UNLIMITED : Math.max(MIN_REVIEWS, limit() * REVIEWS_PER_NEW);
     }
 
     private static boolean known(Item item) {

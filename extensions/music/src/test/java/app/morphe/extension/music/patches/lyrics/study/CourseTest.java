@@ -109,6 +109,24 @@ public class CourseTest {
     }
 
     @Test
+    public void withoutALimitNewCardsGoOn() {
+        Settings.LYRICS_COURSE_NEW_CARDS.save("off");
+        final Course course = ofWords(60, 5);
+        for (int i = 0; i < 50; i++) {
+            final Card card = course.next(NO_SONG);
+            assertTrue(card.fresh());
+            course.answer(card, Reply.KNEW);
+        }
+        assertEquals(50, course.today().started());
+        final long today = ReviewSchedule.today();
+        for (int i = 0; i < 40; i++) {
+            store("ww" + i, 1, today);
+        }
+        assertEquals("All reviews too", 40, course.today().waiting());
+        assertFalse("Reviews come first", course.next(NO_SONG).fresh());
+    }
+
+    @Test
     public void wordsOfTheSongComeFirstWithTheirLine() {
         final Course course = ofWords(20, 5);
         final Card card = course.next(Map.of("ww7", "the line"));

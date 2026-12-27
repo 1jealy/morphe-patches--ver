@@ -63,6 +63,8 @@ final class PlaylistEditDialog {
     private List<Song> shown = List.of();
     private final Set<String> selected = new HashSet<>();
     private String query = "";
+    @Nullable
+    private String firstSelected;
     /** Where a long press selects from. */
     @Nullable
     private Song lastTapped;
@@ -83,12 +85,14 @@ final class PlaylistEditDialog {
     private boolean failed;
     private boolean closed;
 
-    static void show(Context context, String playlistId) {
+    /** @param firstSelected The song that is selected at first, or null. */
+    static void show(Context context, String playlistId, @Nullable String firstSelected) {
         if (!PlaylistRequests.isSignedIn()) {
             Utils.showToastLong(str("morphe_music_playlist_edit_signed_out"));
             return;
         }
         final PlaylistEditDialog edit = new PlaylistEditDialog(context, playlistId);
+        edit.firstSelected = firstSelected;
         edit.dialog.showFullHeight(true);
         edit.load();
     }
@@ -103,7 +107,10 @@ final class PlaylistEditDialog {
         header.addView(CustomDialog.createBoldText(context, str("morphe_music_playlist_edit_menu"), 18), weighted());
         final Button close = CustomDialog.createButton(context, str("morphe_music_lyrics_web_close"), dialog::dismiss);
         header.addView(close, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, Dim.dp40));
+        // Otherwise the search field has the focus, as if something had to be typed first.
+        header.setFocusableInTouchMode(true);
         dialog.addContent(header, wide());
+        header.requestFocus();
 
         final EditText search = CustomDialog.createSearchBar(context, str("morphe_music_playlist_edit_search"), text -> {
             query = text;
@@ -162,7 +169,21 @@ final class PlaylistEditDialog {
         selected.clear();
         lastTapped = null;
         moving = false;
+        final String first = firstSelected;
+        int at = -1;
+        for (int i = 0; first != null && i < loaded.size() && at < 0; i++) {
+            if (loaded.get(i).setId().equals(first)) {
+                at = i;
+                lastTapped = loaded.get(i);
+                selected.add(first);
+                // Only the first time, not after a change.
+                firstSelected = null;
+            }
+        }
         refresh();
+        if (at >= 0 && at < shown.size()) {
+            list.setSelection(Math.max(0, at - 2));
+        }
     }
 
     private void onTap(Song song) {
