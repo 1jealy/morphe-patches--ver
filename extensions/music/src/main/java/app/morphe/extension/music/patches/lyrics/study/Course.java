@@ -35,7 +35,8 @@ import app.morphe.extension.shared.Utils;
 
 /**
  * Teaches the words and kanji of one JLPT level after the other, a few cards a day. Words of the
- * playing song come first. Kanji take turns with them, first those of the words that were learned.
+ * playing song come first. Kanji take turns with them, first those of the words that were learned, and
+ * new cards take turns with reviews, which would leave no room for them otherwise.
  */
 public final class Course {
 
@@ -100,7 +101,9 @@ public final class Course {
     private String asked;
     /** The card that was shown last, answered or not. */
     @Nullable
-    private Item shown;
+    private Card shown;
+    /** Whether the new card that was shown last was a kanji. */
+    private boolean kanjiShown;
     private String song = "";
     /** What the last answer changed. Null if there is nothing to take back. */
     @Nullable
@@ -180,6 +183,11 @@ public final class Course {
         } catch (NumberFormatException ex) {
             return DEFAULT_LIMIT;
         }
+    }
+
+    /** Whether only reviews are left for today. */
+    public static boolean newCardsDone() {
+        return CourseProgress.day(ReviewSchedule.today()).started() >= limit();
     }
 
     private static int maxReviews() {
@@ -316,7 +324,10 @@ public final class Course {
     private Card asked(@Nullable Card card) {
         asked = card == null ? null : card.item().id();
         if (card != null) {
-            shown = card.item();
+            shown = card;
+            if (card.fresh()) {
+                kanjiShown = card.item().kind() == Kind.KANJI;
+            }
         }
         return card;
     }
@@ -354,13 +365,9 @@ public final class Course {
         final long today = ReviewSchedule.today();
         final Map<String, State> states = CourseProgress.all();
         again.keySet().removeIf(id -> states.get(id) == null || items.find(id) == null);
-        for (Map.Entry<String, Integer> entry : again.entrySet()) {
-            if (entry.getValue() <= answers && !without.contains(entry.getKey())) {
-                return card(items.find(entry.getKey()), false, song);
-            }
-        }
         final Day day = CourseProgress.day(today);
         final List<Item> due = due(states, today);
+        // After a break the words that were started come first, so that they do not pile up.
         final boolean newOnes = day.started() < limit() && due.size() <= maxReviews();
         due.removeIf(item -> without.contains(item.id()));
         if (day.reviewed() >= maxReviews()) {
@@ -369,32 +376,40 @@ public final class Course {
         final List<Item> waiting = new ArrayList<>(due);
         waiting.removeIf(item -> !isNewKanji(item));
         due.removeAll(waiting);
-        final boolean reviews = !due.isEmpty();
-        final Item kanji = shown != null && shown.kind() == Kind.KANJI ? null
-                : newKanji(waiting, newOnes, song, without);
+
+        final Item review = review(due, song, without);
+        if (review != null && shown != null && shown.fresh()) {
+            return card(review, false, song);
+        }
+        final Item kanji = kanjiShown ? null : newKanji(waiting, newOnes, song, without);
         if (kanji != null) {
             return card(kanji, true, song);
         }
-        if (reviews) {
-            for (Item item : due) {
-                if (song.containsKey(item.id())) {
-                    return card(item, false, song);
-                }
-            }
-        }
-        // After a break the words that were started come first, so that they do not pile up.
         final Item fresh = newOnes ? fresh(song, day, without) : null;
-        if (fresh != null && song.containsKey(fresh.id())) {
-            return card(fresh, true, song);
-        }
-        if (reviews) {
-            return card(due.get(0), false, song);
-        }
         if (fresh != null) {
             return card(fresh, true, song);
         }
+        if (review != null) {
+            return card(review, false, song);
+        }
         // Nothing is left to take turns with.
         return waiting.isEmpty() ? null : card(waiting.get(0), true, song);
+    }
+
+    /** One that was forgotten a few cards ago, or else one that is due. Those of the song come first. */
+    @Nullable
+    private Item review(List<Item> due, Map<String, String> song, Set<String> without) {
+        for (Map.Entry<String, Integer> entry : again.entrySet()) {
+            if (entry.getValue() <= answers && !without.contains(entry.getKey())) {
+                return items.find(entry.getKey());
+            }
+        }
+        for (Item item : due) {
+            if (song.containsKey(item.id())) {
+                return item;
+            }
+        }
+        return due.isEmpty() ? null : due.get(0);
     }
 
     private static Card card(Item item, boolean fresh, Map<String, String> song) {
@@ -413,7 +428,7 @@ public final class Course {
      */
     @Nullable
     private Item newKanji(List<Item> waiting, boolean newOnes, Map<String, String> song, Set<String> without) {
-        final List<Item> justSeen = shown == null ? List.of() : kanjiOf(shown);
+        final List<Item> justSeen = shown == null ? List.of() : kanjiOf(shown.item());
         Item longest = null;
         for (Item item : waiting) {
             if (!justSeen.contains(item)) {
@@ -519,7 +534,8 @@ public final class Course {
         answers = last.answers();
         answeredAt.remove(last.card().item().id());
         asked = last.card().item().id();
-        shown = last.card().item();
+        shown = last.card();
+        kanjiShown = shown.fresh() && shown.item().kind() == Kind.KANJI;
         return last.card();
     }
 

@@ -978,6 +978,7 @@ LOGIN_INFO"</string>
   <string name="morphe_music_lyrics_course_kanji">한자</string>
   <string name="morphe_music_lyrics_course_new">새 카드</string>
   <string name="morphe_music_lyrics_course_review">복습</string>
+  <string name="morphe_music_lyrics_course_new_done">오늘 새 카드 %s장 끝</string>
   <string name="morphe_music_lyrics_course_in_song">이 노래에 나와요</string>
   <string name="morphe_music_lyrics_course_show">뜻 보기</string>
   <string name="morphe_music_lyrics_course_close">이 노래에서는 닫기</string>

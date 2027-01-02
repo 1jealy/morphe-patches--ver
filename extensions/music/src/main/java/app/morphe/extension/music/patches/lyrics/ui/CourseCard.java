@@ -289,7 +289,10 @@ final class CourseCard extends LinearLayout {
         about.add(str(item.kind() == Kind.KANJI ? "morphe_music_lyrics_course_kanji"
                 : "morphe_music_lyrics_course_word"));
         about.add(str(card.fresh() ? "morphe_music_lyrics_course_new" : "morphe_music_lyrics_course_review"));
-        if (!card.line().isEmpty()) {
+        if (!card.fresh() && Course.newCardsDone()) {
+            // Otherwise it is not clear why no new ones come.
+            about.add(str("morphe_music_lyrics_course_new_done", Course.limit()));
+        } else if (!card.line().isEmpty()) {
             about.add(str("morphe_music_lyrics_course_in_song"));
         }
         texts.addView(oneLine(CustomDialog.createSecondaryText(getContext(), String.join(" · ", about), 12)));

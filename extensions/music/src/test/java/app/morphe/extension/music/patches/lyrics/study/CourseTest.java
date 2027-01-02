@@ -366,6 +366,35 @@ public class CourseTest {
     }
 
     @Test
+    public void newCardsTakeTurnsWithReviews() {
+        final Course course = ofWords(60, 5);
+        final long today = ReviewSchedule.today();
+        for (int i = 0; i < 20; i++) {
+            store("ww" + i, 1, today);
+        }
+        assertFalse(Course.newCardsDone());
+        for (int i = 0; i < 10; i++) {
+            final Card card = course.next(NO_SONG);
+            assertEquals("Card " + i, i % 2 == 0, card.fresh());
+            course.answer(card, Reply.KNEW);
+        }
+        assertTrue(Course.newCardsDone());
+        assertFalse("The limit stays", course.next(NO_SONG).fresh());
+    }
+
+    @Test
+    public void forgottenCardsLeaveRoomForNewOnes() {
+        final Course course = ofWords(60, 5);
+        int fresh = 0;
+        for (int i = 0; i < 12; i++) {
+            final Card card = course.next(NO_SONG);
+            fresh += card.fresh() ? 1 : 0;
+            course.answer(card, Reply.FORGOT);
+        }
+        assertEquals(5, fresh);
+    }
+
+    @Test
     public void progressIsReadBackAndDamagedLinesAreLeftOut() {
         store("w食べる", 3, 20_500);
         CourseProgress.saveLevel(4);

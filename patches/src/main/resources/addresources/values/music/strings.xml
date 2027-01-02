@@ -1049,6 +1049,7 @@ Required cookies: SID, HSID, SSID, SAPISID, __Secure-3PAPISID, __Secure-1PAPISID
     <string name="morphe_music_lyrics_course_kanji">kanji</string>
     <string name="morphe_music_lyrics_course_new">new</string>
     <string name="morphe_music_lyrics_course_review">review</string>
+    <string name="morphe_music_lyrics_course_new_done">today\'s new cards done: %s</string>
     <string name="morphe_music_lyrics_course_in_song">in this song</string>
     <string name="morphe_music_lyrics_course_show">Show</string>
     <string name="morphe_music_lyrics_course_close">Close for this song</string>
